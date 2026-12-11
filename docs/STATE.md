@@ -27,7 +27,8 @@ Step plan for this phase:
 
 ## Decisions
 - Python 3.12, managed with uv
-- Models via OpenRouter, API key in .env
+- Models via OpenRouter only, API key in .env. Budget: USD 100 in OpenRouter credits for the whole project; models are chosen to fit it
+- The development API key has a per-key credit limit on OpenRouter, so a runaway loop cannot spend the whole balance
 - Code, README and commits in English
 - Type checker: pyright in its default ("standard") mode, run as `uv run pyright`. Same engine as Pylance in VS Code. Unlike mypy's default, it checks the body of functions without annotations. Strict mode can be turned on later with `[tool.pyright] typeCheckingMode = "strict"`
 - Typing rule: Pydantic for data coming from outside (model responses, tool arguments); dataclasses for data our own code creates (e.g. `SearchMatch`)
@@ -41,3 +42,4 @@ Step plan for this phase:
 
 ## Open problems
 - `read_text` can raise errors that are not `ToolError` (e.g. `PermissionError`, or a file deleted between listing and reading). Decide in step 3 whether the dispatcher catches `OSError` too or the tools convert it
+- Which model to use for development in phase 0: pick in step 2, from models that support tool calling and fit the budget
