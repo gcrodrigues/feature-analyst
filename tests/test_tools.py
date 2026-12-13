@@ -147,7 +147,9 @@ def test_list_files_on_a_file_raises_tool_error(repo: Path) -> None:
 @needs_symlinks
 def test_list_files_skips_symlinks_pointing_outside(repo: Path) -> None:
     (repo / "sneaky.txt").symlink_to(repo.parent / "outside.txt")
-    (repo / "sneaky_dir").symlink_to(repo.parent / "repo-evil", target_is_directory=True)
+    (repo / "sneaky_dir").symlink_to(
+        repo.parent / "repo-evil", target_is_directory=True
+    )
     result = list_files(repo)
     assert "sneaky.txt" not in result
     assert not any(p.startswith("sneaky_dir") for p in result)
@@ -242,12 +244,16 @@ def test_search_code_empty_query_raises_tool_error(repo: Path, query: str) -> No
 
 @needs_symlinks
 def test_search_code_does_not_follow_symlinks_outside(repo: Path) -> None:
-    (repo / "sneaky_dir").symlink_to(repo.parent / "repo-evil", target_is_directory=True)
+    (repo / "sneaky_dir").symlink_to(
+        repo.parent / "repo-evil", target_is_directory=True
+    )
     matches = search_code(repo, "leaked")
     assert matches == []
 
 
-def test_tools_accept_root_as_relative_path(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_tools_accept_root_as_relative_path(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # The CLI will pass whatever the user typed, e.g. "../mx-clinics-api".
     monkeypatch.chdir(repo.parent)
     assert "src/main.py" in list_files(Path("repo"))
@@ -255,6 +261,8 @@ def test_tools_accept_root_as_relative_path(repo: Path, monkeypatch: pytest.Monk
 
 
 def test_search_code_strips_indentation_from_text(repo: Path) -> None:
-    (repo / "indented.py").write_text("def f():\n    return 'needle'\n", encoding="utf-8")
+    (repo / "indented.py").write_text(
+        "def f():\n    return 'needle'\n", encoding="utf-8"
+    )
     matches = search_code(repo, "needle")
     assert [m.text for m in matches] == ["return 'needle'"]

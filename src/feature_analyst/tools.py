@@ -1,4 +1,5 @@
 """Read-only tools the agent can call. All of them are confined to a root folder."""
+
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,7 +40,7 @@ def _collect_files(root: Path, path: str) -> list[str]:
     resolved_root = root.resolve()
     files: list[str] = []
     for item in start.rglob("*"):
-        relative = item.relative_to(resolved_root)                                
+        relative = item.relative_to(resolved_root)
         if any(part in IGNORED_DIRS for part in relative.parts):
             continue
         if not item.resolve().is_relative_to(resolved_root):
@@ -51,7 +52,7 @@ def _collect_files(root: Path, path: str) -> list[str]:
 
 def list_files(root: Path, path: str = ".", max_entries: int = 500) -> list[str]:
     """List files under `path`, recursively, as sorted POSIX paths relative to `root`."""
-    return _collect_files(root, path)[:max_entries]   
+    return _collect_files(root, path)[:max_entries]
 
 
 def read_file(root: Path, path: str, max_chars: int = 20_000) -> str:
@@ -66,7 +67,10 @@ def read_file(root: Path, path: str, max_chars: int = 20_000) -> str:
     except UnicodeDecodeError:
         raise ToolError(f"File is not text (binary?): {path}")
     if len(text) > max_chars:
-        return text[:max_chars] + f"\n\n[truncated: showing {max_chars} of {len(text)} characters]"
+        return (
+            text[:max_chars]
+            + f"\n\n[truncated: showing {max_chars} of {len(text)} characters]"
+        )
     return text
 
 
@@ -87,7 +91,9 @@ def search_code(
             continue
         for number, line in enumerate(lines, start=1):
             if needle in line.lower():
-                matches.append(SearchMatch(path=relative, line=number, text=line.strip()))
+                matches.append(
+                    SearchMatch(path=relative, line=number, text=line.strip())
+                )
                 if len(matches) >= max_results:
                     return matches
     return matches
