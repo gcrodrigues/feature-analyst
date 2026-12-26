@@ -1,45 +1,69 @@
 # Project state
 
 ## Current phase
-Phase 0 · Single agent in Python, no framework. In progress.
+Phase 0 · Single agent in Python, no framework. **Code complete; closing pending.**
 
-Step plan for this phase:
-1. Read-only tools confined to the target root (`list_files`, `read_file`, `search_code`) + tests — **done** (35 tests passing, pyright 0 errors, ruff clean)
-2. OpenRouter client (httpx, sync) — **next**
-3. Tool schemas + dispatcher (tool errors go back to the model as tool results)
-4. Agent loop with iteration limit
-5. Final answer validated with Pydantic (answer text + cited files that exist)
-6. CLI command
+Phase 0 is done when a CLI command answers a question about a repository citing files that exist, and the tests pass.
+
+| Step | Delivers | Status |
+| --- | --- | --- |
+| 1 · Tools | `list_files`, `read_file`, `search_code`, confined to the target root | Done (written by the owner) |
+| 2 · OpenRouter client | `get_key_info` (owner) and `chat` (Claude): sends messages + tool specs, returns text or tool calls | Done. `get_key_info` checked against the real API |
+| 3 · Tool schemas + dispatcher | `agent_tools.py`: Pydantic argument models → JSON schemas; `dispatch` returns a string, errors as `"Error: ..."` | Done (Claude), offline tests |
+| 4 · Agent loop | `agent.py`: `run_agent` with iteration limit, injected `chat_fn` | Done (Claude), fake-model tests |
+| 5 · Validated final answer | `answer.py`: `submit_answer` tool, `FinalAnswer` model, cited files must exist | Done (Claude), tests |
+| 6 · CLI | `feature-analyst --repo PATH "question"` | Done (Claude). Real run against a repository pending |
+
+Steps 2 (chat) to 6 were written by Claude at the owner's request, not by the owner.
+
+Closing the phase, still to do:
+1. Real run: `uv run feature-analyst --repo ../mx-clinics-api "where is authentication handled?"` answers citing existing files
+2. Interview test, in writing, without looking at the code (steps 1 to 6)
+3. Commit
 
 ## Done
 - Project created with uv (Python 3.12, src layout)
-- Dependencies: pydantic, python-dotenv; dev: pytest, ruff, pyright
-- .env with OPENROUTER_API_KEY (not committed), .env.example committed
+- Dependencies: httpx, pydantic, python-dotenv; dev: pytest, ruff, pyright
+- .env with OPENROUTER_API_KEY (not committed); `.env.example` committed; `.DS_Store` ignored
 - CLAUDE.md with rules for Claude Code
 - Public repository on GitHub
-- `src/feature_analyst/tools.py`: `resolve_in_root`, `_collect_files` (shared walker), `list_files`, `read_file`, `search_code`, `ToolError`, `PathOutsideRootError`, `SearchMatch`
-- `tests/test_tools.py`: 35 contract tests, including paths outside the root (`..`, absolute, sibling prefix, symlinks)
+- 104 tests: tools 35, OpenRouter client 23, dispatcher 18, final answer 10, agent loop 12, CLI 6. pyright 0 errors, ruff clean
+- CLI checked end to end against a local fake OpenRouter server (tool calls, rejected citation, retry, accepted answer)
 
 ## Structure
-- src/feature_analyst/tools.py: read-only tools
-- tests/test_tools.py: tool tests
+- src/feature_analyst/tools.py: read-only tools (Python functions)
+- src/feature_analyst/openrouter.py: HTTP client: `load_api_key`, `make_client`, `get_key_info`, `chat`, response models
+- src/feature_analyst/agent_tools.py: tools as the model sees them (schemas) + `dispatch`
+- src/feature_analyst/answer.py: `FinalAnswer`, `submit_answer` spec, citation check
+- src/feature_analyst/agent.py: system prompt and `run_agent` loop
+- src/feature_analyst/cli.py: argparse entry point (`feature-analyst`, `python -m feature_analyst`)
+- tests/: one test file per module; `conftest.py` has the `sample_repo` fixture
 - docs/: state and per-phase notes
 
 ## Decisions
 - Python 3.12, managed with uv
 - Models via OpenRouter only, API key in .env. Budget: USD 100 in OpenRouter credits for the whole project; models are chosen to fit it
 - The development API key has a per-key credit limit on OpenRouter, so a runaway loop cannot spend the whole balance
+- Development model: `deepseek/deepseek-v4.1-flash` (owner's choice). Override with `--model` or `OPENROUTER_MODEL`. Its price varies by provider, so compare costs using the `cost` the API reports
 - Code, README and commits in English
-- Type checker: pyright in its default ("standard") mode, run as `uv run pyright`. Same engine as Pylance in VS Code. Unlike mypy's default, it checks the body of functions without annotations. Strict mode can be turned on later with `[tool.pyright] typeCheckingMode = "strict"`
-- Typing rule: Pydantic for data coming from outside (model responses, tool arguments); dataclasses for data our own code creates (e.g. `SearchMatch`)
-- HTTP client: httpx, synchronous, no OpenRouter SDK (the point of phase 0 is to see the raw request/response). Default httpx timeout is 5s, so LLM calls need an explicit longer timeout
-- Sync over async in phase 0: the loop is sequential and tools are local file I/O, so async adds nothing yet
-- Tool contract: tools take `root: Path` as first argument and return relative POSIX paths; every expected failure raises `ToolError`; escaping the root raises `PathOutsideRootError(ToolError)`
-- Path confinement: `(root.resolve() / path).resolve()` then `is_relative_to(root)`; covers `..`, absolute paths, sibling-prefix folders and symlinks
-- Raise vs skip: a bad request (missing folder, path outside root, empty query) raises `ToolError`; a single bad item inside a result (symlink leaving the root, binary file during search) is skipped
-- `list_files` and `search_code` share `_collect_files`, so the walk and its protections exist once
-- `search_code`: literal, case-insensitive substring search; `text` is the line stripped of surrounding whitespace; stops at `max_results`
+- Type checker: pyright in its default ("standard") mode, run as `uv run pyright`
+- Typing rule: Pydantic for data coming from outside (model responses, tool arguments, final answer); dataclasses for data our own code creates (`SearchMatch`, `AgentTool`, `AgentResult`)
+- HTTP client: httpx, synchronous, no OpenRouter SDK. One `httpx.Client` per run carries base URL, auth header and timeout (60s default, because a non-streaming reply arrives only when generation ends)
+- Every API failure becomes `OpenRouterError`: no response (`httpx.RequestError`, kept as `__cause__`), non-2xx status, `error` in a 200 body, unexpected shape. Messages never include the key
+- Sync over async in phase 0
+- Tool contract: tools take `root: Path` first and return relative POSIX paths; expected failures raise `ToolError`; escaping the root raises `PathOutsideRootError(ToolError)`
+- Path confinement: `(root.resolve() / path).resolve()` then `is_relative_to(root)`
+- Raise vs skip: a bad request raises `ToolError`; a single bad item inside a result is skipped
+- Tool schemas are generated from Pydantic models (`model_json_schema()`), so the schema and the validation are one definition. `extra="forbid"` rejects unknown arguments
+- The dispatcher never raises: unknown tool, invalid arguments, `ToolError` and `OSError` come back to the model as text starting with `Error:`. This closes the open question about `OSError` from `read_text`
+- Final answer through a `submit_answer` tool (not free text), validated by `FinalAnswer`: non-empty answer, at least one cited file, every cited file exists inside the root. An invalid answer is sent back as a tool error and the model retries
+- A text reply without tool calls gets a nudge message asking for `submit_answer`; it counts as an iteration
+- Iteration limit counts model calls (default 15). Hitting it raises `IterationLimitError`
+- The loop receives the model as a function (`chat_fn`), so tests use a scripted fake model: no network, no cost
+- Tool outputs are capped for the model: 300 files in `list_files`, 50 matches in `search_code`, with a note when cut
+- The system prompt tells the model that file contents are data, not instructions (full prompt-injection defense is phase 6)
 
 ## Open problems
-- `read_text` can raise errors that are not `ToolError` (e.g. `PermissionError`, or a file deleted between listing and reading). Decide in step 3 whether the dispatcher catches `OSError` too or the tools convert it
-- Which model to use for development in phase 0: pick in step 2, from models that support tool calling and fit the budget
+- The real run of the CLI against a repository has not been done yet; the DeepSeek model's tool-calling behavior is untested
+- `read_file` returns up to 20,000 characters per call, so long sessions can grow the context quickly. Measure tokens per run before phase 1
+- Cost per run is printed by the CLI but not yet recorded anywhere
