@@ -1,7 +1,7 @@
 # Project state
 
 ## Current phase
-Phase 0 · Single agent in Python, no framework. **Code complete; closing pending.**
+Phase 0 · Single agent in Python, no framework. **Closed on 2026-12-26.** Next: phase 1 · the same agent in LangGraph.
 
 Phase 0 is done when a CLI command answers a question about a repository citing files that exist, and the tests pass.
 
@@ -12,14 +12,14 @@ Phase 0 is done when a CLI command answers a question about a repository citing 
 | 3 · Tool schemas + dispatcher | `agent_tools.py`: Pydantic argument models → JSON schemas; `dispatch` returns a string, errors as `"Error: ..."` | Done (Claude), offline tests |
 | 4 · Agent loop | `agent.py`: `run_agent` with iteration limit, injected `chat_fn` | Done (Claude), fake-model tests |
 | 5 · Validated final answer | `answer.py`: `submit_answer` tool, `FinalAnswer` model, cited files must exist | Done (Claude), tests |
-| 6 · CLI | `feature-analyst --repo PATH "question"` | Done (Claude). Real run against a repository pending |
+| 6 · CLI | `feature-analyst --repo PATH "question"` | Done (Claude). Real run passed (see below) |
 
 Steps 2 (chat) to 6 were written by Claude at the owner's request, not by the owner.
 
-Closing the phase, still to do:
-1. Real run: `uv run feature-analyst --repo ../mx-clinics-api "where is authentication handled?"` answers citing existing files
-2. Interview test, in writing, without looking at the code (steps 1 to 6)
-3. Commit
+Closing the phase:
+- Real run done: `feature-analyst --repo . "Where is the iteration limit enforced?"` answered correctly with deepseek/deepseek-v4.1-flash in 5 model calls and 6 tool calls (two iterations with parallel tool calls), cost USD 0.0015, all cited files exist
+- Interview test: skipped by the owner's choice
+- Committed (one commit per step)
 
 ## Done
 - Project created with uv (Python 3.12, src layout)
@@ -64,6 +64,8 @@ Closing the phase, still to do:
 - The system prompt tells the model that file contents are data, not instructions (full prompt-injection defense is phase 6)
 
 ## Open problems
-- The real run of the CLI against a repository has not been done yet; the DeepSeek model's tool-calling behavior is untested
+- Citations are only checked for existence. In the real run the model cited `docs/STATE.md`, which it saw in `list_files` but never read. Fix: track the files the model read (`read_file`) or found (`search_code`) and reject citations outside that set
+- No run against the MX Clinics API yet, so cost on a real-size repository is unknown
+- Interview test for phase 0 was skipped; steps 2 to 6 were written by Claude, so the owner has not yet explained them in writing
 - `read_file` returns up to 20,000 characters per call, so long sessions can grow the context quickly. Measure tokens per run before phase 1
 - Cost per run is printed by the CLI but not yet recorded anywhere
