@@ -8,7 +8,8 @@ import pytest
 from feature_analyst import cli
 from feature_analyst.agent import AgentResult, IterationLimitError
 from feature_analyst.answer import FinalAnswer
-from feature_analyst.openrouter import DEFAULT_MODEL
+from feature_analyst.openrouter import DEFAULT_MODEL, OpenRouterError
+from tests.fake_model import SUBMIT, FakeModel, read, reply, tool_call
 
 ANSWER = AgentResult(
     answer=FinalAnswer(answer="Login is in auth.py.", cited_files=["src/auth.py"]),
@@ -19,11 +20,12 @@ ANSWER = AgentResult(
 
 
 @pytest.fixture(autouse=True)
-def no_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep the real .env out of the tests."""
+def isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keep the real .env and the saved conversations out of the tests."""
     monkeypatch.setattr(cli, "load_dotenv", lambda: False)
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")
     monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    monkeypatch.setattr(cli, "DEFAULT_DB", tmp_path / "home" / "checkpoints.sqlite")
 
 
 def stub_agent(
@@ -121,3 +123,69 @@ def test_agent_error_exits_with_1(
 
     assert code == 1
     assert "error: No valid answer after 15 model calls." in capsys.readouterr().err
+
+
+def fake_chat(monkeypatch: pytest.MonkeyPatch, model: FakeModel) -> None:
+    """Run the real agent and database, faking only the call to OpenRouter."""
+
+    def chat(_client: Any, _model: str, messages: Any, tools: Any) -> Any:
+        return model(messages, tools)
+
+    monkeypatch.setattr(cli, "chat", chat)
+
+
+def test_a_conversation_continues_in_another_run_by_its_id(
+    sample_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    first = FakeModel(read(), reply(tool_call("submit_answer", SUBMIT, "s1")))
+    fake_chat(monkeypatch, first)
+    assert cli.main(["--repo", str(sample_repo), "Where is login?"]) == 0
+    thread_id = capsys.readouterr().err.split("--thread ")[1].strip()
+
+    second = FakeModel(reply(tool_call("submit_answer", SUBMIT, "s2")))
+    fake_chat(monkeypatch, second)
+    code = cli.main(["--repo", str(sample_repo), "--thread", thread_id, "Sure?"])
+
+    assert code == 0
+    sent = [m["content"] for m in second.calls[0][0] if m["role"] == "user"]
+    assert sent == ["Where is login?", "Sure?"]
+    assert "1 model calls · 0 tool calls" in capsys.readouterr().err
+
+
+def test_unknown_thread_exits_with_1(
+    sample_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake_chat(monkeypatch, FakeModel())
+
+    code = cli.main(["--repo", str(sample_repo), "--thread", "nope", "q"])
+
+    assert code == 1
+    assert "No saved conversation with id nope" in capsys.readouterr().err
+
+
+def test_the_conversation_id_is_shown_when_the_run_fails(
+    sample_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    seen = stub_agent(monkeypatch, OpenRouterError("OpenRouter returned 500: x"))
+
+    assert cli.main(["--repo", str(sample_repo), "q"]) == 1
+
+    assert f"conversation {seen['thread_id']}\n" in capsys.readouterr().err
+
+
+def test_a_database_that_cannot_be_opened_exits_with_1(
+    sample_repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "bad.sqlite"
+    db.write_text("this is not a database, just some text" * 50, encoding="utf-8")
+
+    code = cli.main(["--repo", str(sample_repo), "--db", str(db), "q"])
+
+    assert code == 1
+    assert "error: " in capsys.readouterr().err

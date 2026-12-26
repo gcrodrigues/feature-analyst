@@ -34,7 +34,7 @@ def test_specs_are_json_serializable() -> None:
 
 
 def test_list_files_returns_one_path_per_line(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "list_files", "{}")
+    result = dispatch(sample_repo, "list_files", "{}").text
 
     assert result == "README.md\nsrc/auth.py\nsrc/main.py"
 
@@ -42,7 +42,7 @@ def test_list_files_returns_one_path_per_line(sample_repo: Path) -> None:
 def test_list_files_on_empty_folder_says_so(sample_repo: Path) -> None:
     (sample_repo / "empty").mkdir()
 
-    assert dispatch(sample_repo, "list_files", '{"path": "empty"}') == (
+    assert dispatch(sample_repo, "list_files", '{"path": "empty"}').text == (
         "No files under empty."
     )
 
@@ -52,20 +52,20 @@ def test_list_files_notes_when_the_list_is_cut(
 ) -> None:
     monkeypatch.setattr(agent_tools, "MAX_LISTED_FILES", 2)
 
-    result = dispatch(sample_repo, "list_files", "{}")
+    result = dispatch(sample_repo, "list_files", "{}").text
 
     assert result.splitlines()[:2] == ["README.md", "src/auth.py"]
     assert "showing the first 2 files" in result
 
 
 def test_read_file_returns_the_text(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "read_file", '{"path": "src/auth.py"}')
+    result = dispatch(sample_repo, "read_file", '{"path": "src/auth.py"}').text
 
     assert result.startswith("def login(user):")
 
 
 def test_search_code_returns_path_line_and_text(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "search_code", '{"query": "login"}')
+    result = dispatch(sample_repo, "search_code", '{"query": "login"}').text
 
     assert (
         result
@@ -74,54 +74,56 @@ def test_search_code_returns_path_line_and_text(sample_repo: Path) -> None:
 
 
 def test_search_code_without_matches_says_so(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "search_code", '{"query": "nothing here"}')
+    result = dispatch(sample_repo, "search_code", '{"query": "nothing here"}').text
 
     assert result == "No matches for 'nothing here' under .."
 
 
 def test_unknown_tool_returns_an_error_listing_the_tools(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "delete_everything", "{}")
+    result = dispatch(sample_repo, "delete_everything", "{}").text
 
     assert result.startswith("Error: unknown tool 'delete_everything'")
     assert "list_files, read_file, search_code" in result
 
 
 def test_arguments_that_are_not_json_return_an_error(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "read_file", "{path: README.md")
+    result = dispatch(sample_repo, "read_file", "{path: README.md").text
 
     assert result.startswith("Error: invalid arguments for read_file:")
 
 
 def test_missing_required_argument_returns_an_error(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "read_file", "{}")
+    result = dispatch(sample_repo, "read_file", "{}").text
 
     assert result == "Error: invalid arguments for read_file: path: Field required"
 
 
 def test_wrong_argument_type_returns_an_error(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "read_file", '{"path": 42}')
+    result = dispatch(sample_repo, "read_file", '{"path": 42}').text
 
     assert result.startswith("Error: invalid arguments for read_file: path:")
 
 
 def test_unexpected_argument_returns_an_error(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "read_file", '{"path": "README.md", "mode": "w"}')
+    result = dispatch(
+        sample_repo, "read_file", '{"path": "README.md", "mode": "w"}'
+    ).text
 
     assert result.startswith("Error: invalid arguments for read_file: mode:")
 
 
 def test_empty_arguments_string_means_no_arguments(sample_repo: Path) -> None:
-    assert dispatch(sample_repo, "list_files", "").startswith("README.md")
+    assert dispatch(sample_repo, "list_files", "").text.startswith("README.md")
 
 
 def test_tool_error_is_returned_as_text_not_raised(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "read_file", '{"path": "../outside.txt"}')
+    result = dispatch(sample_repo, "read_file", '{"path": "../outside.txt"}').text
 
     assert result == "Error: ../outside.txt is outside the target folder"
 
 
 def test_missing_file_is_returned_as_text(sample_repo: Path) -> None:
-    result = dispatch(sample_repo, "read_file", '{"path": "nope.py"}')
+    result = dispatch(sample_repo, "read_file", '{"path": "nope.py"}').text
 
     assert result == "Error: File does not exist: nope.py"
 
@@ -134,7 +136,20 @@ def test_os_error_is_returned_as_text(
 
     monkeypatch.setattr(Path, "read_text", deny)
 
-    result = dispatch(sample_repo, "read_file", '{"path": "README.md"}')
+    result = dispatch(sample_repo, "read_file", '{"path": "README.md"}').text
 
     assert result.startswith("Error: could not read from disk:")
     assert "Permission denied" in result
+
+
+def test_reading_and_searching_report_the_files_shown(sample_repo: Path) -> None:
+    read = dispatch(sample_repo, "read_file", '{"path": "./src/../src/auth.py"}')
+    found = dispatch(sample_repo, "search_code", '{"query": "login"}')
+
+    assert read.files == ("src/auth.py",)
+    assert found.files == ("src/auth.py", "src/main.py")
+
+
+def test_listing_and_errors_report_no_files(sample_repo: Path) -> None:
+    assert dispatch(sample_repo, "list_files", "{}").files == ()
+    assert dispatch(sample_repo, "read_file", '{"path": "nope.py"}').files == ()
