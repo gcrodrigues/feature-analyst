@@ -1,7 +1,26 @@
 # Project state
 
 ## Current phase
-Phase 1 · The same agent in LangGraph. **Implemented on 2026-12-26 and checked with a real run; waiting for the owner's review.** Next: phase 2 · RAG as a tool.
+Phase 2 · RAG as a tool. **Closed on 2026-12-26.** Next: phase 3 · Multi-agent.
+
+Phase 2 is done when recall@5 is measured and recorded, and the agent cites file and section when it answers from the documentation.
+
+| Step | Delivers | Status |
+| --- | --- | --- |
+| 1 · Database | `docker-compose.yml`; the owner reuses his `knowledge` container (pgvector, port 5434) | Done, in use |
+| 2 · Ingestion | `feature-analyst-ingest` | Done (Claude), real run: 42 files, 826 chunks, USD 0.0036 |
+| 3 · Tool | `search_docs` and `cited_sections` | Done (Claude), real run cited 4 sections |
+| 4 · Questions | `evals/fastify-docs.json`, 20 questions on Fastify v5.12.10 | Done (Claude) |
+| 5 · Recall@5 | `feature-analyst-recall`, indexes `default` (1,600 characters) and `small` (500) | Done: recall@5 90% and section recall@5 75% with both sizes. Kept 1,600 |
+| 6 · Notes | `docs/notes/phase-2.md` | Done (Claude) |
+
+Real run on 2026-12-26 (Fastify v5.12.10, deepseek/deepseek-v4.1-flash):
+
+| Question | Model calls | Tool calls | Cost (USD) |
+| --- | --- | --- | --- |
+| "How do I run a hook for one route only?" | 11 | 14 | 0.0092 |
+
+Phase 1 · The same agent in LangGraph. Closed on 2026-12-26.
 
 Phase 1 is done when the same CLI runs on LangGraph, a conversation is resumed by its id, and the owner can explain every edge without looking at the code.
 
@@ -14,10 +33,6 @@ Phase 1 is done when the same CLI runs on LangGraph, a conversation is resumed b
 | 5 · Resume by id | `--thread ID`, across processes | Done (Claude), checked with a real run |
 | 6 · Streaming | Steps in the terminal, same lines as phase 0 | Done (Claude) |
 | 7 · Notes | `docs/notes/phase-1.md` | Done (Claude) |
-
-To close the phase (owner):
-- Explain each edge without looking at the code
-- Commit
 
 Real run on 2026-12-26 (`--repo src`, deepseek/deepseek-v4.1-flash):
 
@@ -32,11 +47,11 @@ Phase 0 was closed on 2026-12-26. Its `for` loop is in the git history (`agent.p
 
 ## Done
 - Project created with uv (Python 3.12, src layout)
-- Dependencies: httpx, pydantic, python-dotenv, langgraph, langgraph-checkpoint-sqlite; dev: pytest, ruff, pyright
+- Dependencies: httpx, pydantic, python-dotenv, langgraph, langgraph-checkpoint-sqlite, psycopg, pgvector; dev: pytest, ruff, pyright
 - .env with OPENROUTER_API_KEY (not committed); `.env.example` committed; `.DS_Store` ignored
 - CLAUDE.md with rules for Claude Code
 - Public repository on GitHub
-- 127 tests, pyright 0 errors, ruff clean
+- 187 tests, pyright 0 errors, ruff clean. 10 of them need Postgres with pgvector and are skipped unless `TEST_DATABASE_URL` is set
 - CLI checked end to end against a local fake OpenRouter server: rejected citation, retry, accepted answer, then the same conversation resumed in a second process
 
 ## Structure
@@ -47,6 +62,11 @@ Phase 0 was closed on 2026-12-26. Its `for` loop is in the git history (`agent.p
 - src/feature_analyst/prompts.py: system prompt and nudge
 - src/feature_analyst/graph.py: `AgentState`, `AgentContext`, nodes, edges, `build_graph`
 - src/feature_analyst/agent.py: `run_agent`: starts or resumes a conversation on the graph
+- src/feature_analyst/markdown.py: documents into sections, sections into chunks
+- src/feature_analyst/doc_index.py: chunks and vectors in Postgres
+- src/feature_analyst/doc_search.py: the `search_docs` tool
+- src/feature_analyst/ingest.py, recall.py: the two commands of phase 2
+- evals/: question sets, and their results in evals/results/
 - src/feature_analyst/cli.py: argparse entry point (`feature-analyst`, `python -m feature_analyst`)
 - tests/: one test file per module; `conftest.py` has the `sample_repo` fixture, `fake_model.py` the scripted model
 - docs/: state and per-phase notes
@@ -61,13 +81,13 @@ Phase 0 was closed on 2026-12-26. Its `for` loop is in the git history (`agent.p
 - Typing rule: Pydantic for data coming from outside (model responses, tool arguments, final answer); dataclasses for data our own code creates (`SearchMatch`, `AgentTool`, `AgentResult`)
 - HTTP client: httpx, synchronous, no OpenRouter SDK. One `httpx.Client` per run carries base URL, auth header and timeout (60s default, because a non-streaming reply arrives only when generation ends)
 - Every API failure becomes `OpenRouterError`: no response (`httpx.RequestError`, kept as `__cause__`), non-2xx status, `error` in a 200 body, unexpected shape. Messages never include the key
-- Sync over async in phases 0 and 1
+- Sync over async in phases 0 to 2
 - Tool contract: tools take `root: Path` first and return relative POSIX paths; expected failures raise `ToolError`; escaping the root raises `PathOutsideRootError(ToolError)`
 - Path confinement: `(root.resolve() / path).resolve()` then `is_relative_to(root)`
 - Raise vs skip: a bad request raises `ToolError`; a single bad item inside a result is skipped
 - Tool schemas are generated from Pydantic models (`model_json_schema()`), so the schema and the validation are one definition. `extra="forbid"` rejects unknown arguments
 - The dispatcher never raises: unknown tool, invalid arguments, `ToolError` and `OSError` come back to the model as text starting with `Error:`. This closes the open question about `OSError` from `read_text`
-- Final answer through a `submit_answer` tool (not free text), validated by `FinalAnswer`: non-empty answer, at least one cited file, every cited file exists inside the root and was read. An invalid answer is sent back as a tool error and the model retries
+- Final answer through a `submit_answer` tool (not free text), validated by `FinalAnswer`: non-empty answer, at least one cited file or documentation section, every cited file exists inside the root and was read. An invalid answer is sent back as a tool error and the model retries
 - A text reply without tool calls gets a nudge message asking for `submit_answer`; it counts as an iteration
 - Iteration limit counts model calls per question (default 15) and is enforced by `route_next_turn`. Hitting it raises `IterationLimitError`. LangGraph's `recursion_limit` counts steps and is only a safety net
 - The loop receives the model as a function (`chat_fn`), so tests use a scripted fake model: no network, no cost
@@ -81,11 +101,22 @@ Phase 0 was closed on 2026-12-26. Its `for` loop is in the git history (`agent.p
 - Conversations are saved outside the repositories because they contain the text of the files read
 - The system prompt tells the model that file contents are data, not instructions (full prompt-injection defense is phase 6)
 
+- `.env*` files are never listed, read, searched or ingested, except `.env.example`
+- Demo target: Fastify v5.12.10
+- Embedding model: `openai/text-embedding-3-small`. Cheap (USD 0.02 per million tokens) and served with the same key and client
+- Chunks: one per Markdown section, at most 1,600 characters, 200 of overlap. Reasons in `docs/notes/phase-2.md`
+- Indexes are identified by repository path and name; the agent uses `default`. Search is exact, with no HNSW index
+- `cited_sections` accepts only sections that `search_docs` returned and that are still in the file
+- Without `DATABASE_URL`, a reachable database or an index, the agent runs without `search_docs`
+
 ## Open problems
-- **The tools can read secrets.** `list_files`, `read_file` and `search_code` do not skip `.env`, so its content can be sent to the model provider and saved in the checkpoint database. Confirmed with a fake `.env`. Fix before running against the MX Clinics API
+- **`read_file` cannot reach the end of long files.** It returns the first 20,000 characters and has no offset. In the real run of phase 2 the agent opened a 30,656-character file three times and got the same beginning each time. Suggested fix, before phase 3: optional start line and line count
+- Documentation search misses 2 of the 20 questions by document and 3 more by section, with both chunk sizes. The cause was not investigated: the results file does not keep the passages returned
+- The MX Clinics endpoint docs exist in Markdown and in Notion. Citations are checked inside `--repo`, so the Markdown files must be inside the folder passed there. Ingesting sends their text to the embedding provider
+- The index is not updated when documents change: run the ingestion again
 - No run against the MX Clinics API yet, so cost on a real-size repository is unknown
 - A resumed conversation sends its whole history again, including every file read (up to 20,000 characters per `read_file`). Cost and context grow with each question. Measure tokens per run
 - Saved conversations are never deleted
-- Interview tests for phases 0 and 1 are pending; the code of steps 2 to 6 of phase 0 and all of phase 1 was written by Claude
-- CLAUDE.md still says Claude must not write state, nodes, edges or prompts, which is not how phase 1 was done
-- Cost per run is printed by the CLI but not yet recorded anywhere, and not printed at all when the run ends in an error, including the iteration limit
+- Interview tests: phase 0 was skipped; for phase 1 Claude wrote the model answers and the owner reported the review as done; the code of steps 2 to 6 of phase 0 and all of phases 1 and 2 was written by Claude. For phase 2 Claude also wrote the model answers
+- CLAUDE.md still says Claude must not write state, nodes, edges or prompts, which is not how phases 1 and 2 were done
+- Cost per run is printed by the CLI, also when it ends in an error, but not yet recorded anywhere
