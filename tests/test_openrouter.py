@@ -1,5 +1,6 @@
 """Offline tests for the OpenRouter client. No network, no credit spent."""
 
+import json
 from collections.abc import Callable
 
 import httpx
@@ -7,8 +8,10 @@ import pytest
 
 from feature_analyst.openrouter import (
     BASE_URL,
+    ChatResult,
     KeyInfo,
     OpenRouterError,
+    chat,
     get_key_info,
     load_api_key,
     make_client,
@@ -153,3 +156,142 @@ def test_missing_data_field_raises() -> None:
 
     with pytest.raises(OpenRouterError, match="Unexpected response"):
         call_get_key_info(lambda _: httpx.Response(200, json=body))
+
+
+# --- chat ---
+
+TEXT_REPLY = {
+    "id": "gen-1",
+    "model": "deepseek/deepseek-v4.1-flash",
+    "choices": [
+        {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role": "assistant", "content": "Paris."},
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 12,
+        "completion_tokens": 3,
+        "total_tokens": 15,
+        "cost": 0.00001,
+    },
+}
+
+TOOL_CALL_REPLY = {
+    "id": "gen-2",
+    "model": "deepseek/deepseek-v4.1-flash",
+    "choices": [
+        {
+            "index": 0,
+            "finish_reason": "tool_calls",
+            "message": {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "read_file",
+                            "arguments": '{"path": "README.md"}',
+                        },
+                    }
+                ],
+            },
+        }
+    ],
+}
+
+USER_MESSAGES = [{"role": "user", "content": "Capital of France?"}]
+
+
+def call_chat(
+    handler: Handler, tools: list[dict[str, object]] | None = None
+) -> ChatResult:
+    with fake_client(handler) as client:
+        return chat(client, "deepseek/deepseek-v4.1-flash", USER_MESSAGES, tools)
+
+
+def test_chat_posts_model_and_messages() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=TEXT_REPLY)
+
+    call_chat(handler)
+
+    assert seen[0].method == "POST"
+    assert seen[0].url.path == "/api/v1/chat/completions"
+    sent = json.loads(seen[0].content)
+    assert sent == {"model": "deepseek/deepseek-v4.1-flash", "messages": USER_MESSAGES}
+
+
+def test_chat_sends_tools_when_given() -> None:
+    seen: list[httpx.Request] = []
+    tools: list[dict[str, object]] = [{"type": "function", "function": {"name": "x"}}]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=TEXT_REPLY)
+
+    call_chat(handler, tools)
+
+    assert json.loads(seen[0].content)["tools"] == tools
+
+
+def test_chat_returns_text_reply_and_usage() -> None:
+    result = call_chat(lambda _: httpx.Response(200, json=TEXT_REPLY))
+
+    assert result.message.content == "Paris."
+    assert result.message.tool_calls is None
+    assert result.finish_reason == "stop"
+    assert result.usage is not None
+    assert result.usage.total_tokens == 15
+    assert result.usage.cost == 0.00001
+
+
+def test_chat_returns_tool_calls_with_arguments_as_json_string() -> None:
+    result = call_chat(lambda _: httpx.Response(200, json=TOOL_CALL_REPLY))
+
+    assert result.message.tool_calls is not None
+    call = result.message.tool_calls[0]
+    assert call.id == "call_1"
+    assert call.function.name == "read_file"
+    assert json.loads(call.function.arguments) == {"path": "README.md"}
+    assert result.usage is None
+
+
+def test_assistant_message_round_trips_to_a_conversation_message() -> None:
+    result = call_chat(lambda _: httpx.Response(200, json=TOOL_CALL_REPLY))
+
+    message = result.message.to_message()
+
+    assert message == TOOL_CALL_REPLY["choices"][0]["message"]  # type: ignore[index]
+
+
+def test_text_message_has_no_tool_calls_key() -> None:
+    result = call_chat(lambda _: httpx.Response(200, json=TEXT_REPLY))
+
+    assert result.message.to_message() == {"role": "assistant", "content": "Paris."}
+
+
+def test_chat_error_with_status_200_raises() -> None:
+    body = {"error": {"code": 502, "message": "Provider returned error"}}
+
+    with pytest.raises(OpenRouterError, match="Provider returned error"):
+        call_chat(lambda _: httpx.Response(200, json=body))
+
+
+def test_chat_without_choices_raises() -> None:
+    with pytest.raises(OpenRouterError, match="Unexpected response"):
+        call_chat(lambda _: httpx.Response(200, json={"id": "x", "choices": []}))
+
+
+def test_chat_timeout_becomes_openrouter_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    with pytest.raises(OpenRouterError, match="ReadTimeout"):
+        call_chat(handler)
