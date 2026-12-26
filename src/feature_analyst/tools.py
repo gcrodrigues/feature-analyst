@@ -14,6 +14,10 @@ class PathOutsideRootError(ToolError):
     """Raised when a path resolves outside the allowed root."""
 
 
+class SecretFileError(ToolError):
+    """Raised when a path points to a file that may hold secrets."""
+
+
 @dataclass(frozen=True)
 class SearchMatch:
     path: str
@@ -30,6 +34,15 @@ def resolve_in_root(root: Path, path: str) -> Path:
     return resolved_path
 
 
+def is_secret(relative: Path) -> bool:
+    """Whether a path goes through a `.env*` name, other than `.env.example`.
+
+    Case is ignored because on macOS `.ENV` opens the same file as `.env`.
+    """
+    names = (part.lower() for part in relative.parts)
+    return any(name.startswith(".env") and name != ".env.example" for name in names)
+
+
 def _collect_files(root: Path, path: str) -> list[str]:
     """All files under `path`, sorted, as POSIX paths relative to `root`."""
     start = resolve_in_root(root, path)
@@ -43,7 +56,11 @@ def _collect_files(root: Path, path: str) -> list[str]:
         relative = item.relative_to(resolved_root)
         if any(part in IGNORED_DIRS for part in relative.parts):
             continue
-        if not item.resolve().is_relative_to(resolved_root):
+        target = item.resolve()
+        if not target.is_relative_to(resolved_root):
+            continue
+        # Both names are checked: a link called "config" may point to ".env".
+        if is_secret(relative) or is_secret(target.relative_to(resolved_root)):
             continue
         if item.is_file():
             files.append(relative.as_posix())
@@ -58,6 +75,8 @@ def list_files(root: Path, path: str = ".", max_entries: int = 500) -> list[str]
 def read_file(root: Path, path: str, max_chars: int = 20_000) -> str:
     """Return the text of a file, cut at `max_chars` with a 'truncated' notice."""
     file = resolve_in_root(root, path)
+    if is_secret(Path(path)) or is_secret(file.relative_to(root.resolve())):
+        raise SecretFileError(f"{path} may contain secrets and cannot be read")
     if not file.exists():
         raise ToolError(f"File does not exist: {path}")
     if not file.is_file():

@@ -13,6 +13,7 @@ import pytest
 
 from feature_analyst.tools import (
     PathOutsideRootError,
+    SecretFileError,
     ToolError,
     list_files,
     read_file,
@@ -266,3 +267,52 @@ def test_search_code_strips_indentation_from_text(repo: Path) -> None:
     )
     matches = search_code(repo, "needle")
     assert [m.text for m in matches] == ["return 'needle'"]
+
+
+# --- secrets ---
+
+
+@pytest.fixture
+def repo_with_secrets(repo: Path) -> Path:
+    for name in (".env", ".env.local", ".envrc", "src/api/.env.production"):
+        (repo / name).write_text("API_KEY=top-secret\n", encoding="utf-8")
+    (repo / ".env.example").write_text("API_KEY=\n", encoding="utf-8")
+    return repo
+
+
+def test_list_files_hides_env_files_but_not_the_example(
+    repo_with_secrets: Path,
+) -> None:
+    files = list_files(repo_with_secrets)
+
+    assert [f for f in files if ".env" in f] == [".env.example"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [".env", ".env.local", ".envrc", "src/api/.env.production", "src/../.env", ".ENV"],
+)
+def test_read_file_refuses_env_files(repo_with_secrets: Path, path: str) -> None:
+    with pytest.raises(SecretFileError, match="may contain secrets"):
+        read_file(repo_with_secrets, path)
+
+
+def test_read_file_opens_the_env_example(repo_with_secrets: Path) -> None:
+    assert read_file(repo_with_secrets, ".env.example") == "API_KEY=\n"
+
+
+def test_search_code_skips_env_files(repo_with_secrets: Path) -> None:
+    assert search_code(repo_with_secrets, "top-secret") == []
+    assert [m.path for m in search_code(repo_with_secrets, "API_KEY")] == [
+        ".env.example"
+    ]
+
+
+@needs_symlinks
+def test_a_link_to_an_env_file_is_also_refused(repo_with_secrets: Path) -> None:
+    (repo_with_secrets / "config.txt").symlink_to(repo_with_secrets / ".env")
+
+    assert "config.txt" not in list_files(repo_with_secrets)
+    assert search_code(repo_with_secrets, "top-secret") == []
+    with pytest.raises(SecretFileError):
+        read_file(repo_with_secrets, "config.txt")
