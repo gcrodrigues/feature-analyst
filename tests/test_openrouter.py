@@ -8,10 +8,12 @@ import pytest
 
 from feature_analyst.openrouter import (
     BASE_URL,
+    EMBEDDING_BATCH_SIZE,
     ChatResult,
     KeyInfo,
     OpenRouterError,
     chat,
+    embed,
     get_key_info,
     load_api_key,
     make_client,
@@ -295,3 +297,46 @@ def test_chat_timeout_becomes_openrouter_error() -> None:
 
     with pytest.raises(OpenRouterError, match="ReadTimeout"):
         call_chat(handler)
+
+
+# --- embed ---
+
+
+def embeddings_handler(requests: list[list[str]]) -> Handler:
+    """Answers out of order; each vector is the number written in its text."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/v1/embeddings"
+        texts = json.loads(request.content)["input"]
+        requests.append(texts)
+        data = [{"index": i, "embedding": [float(t)]} for i, t in enumerate(texts)]
+        usage = {"prompt_tokens": 3, "total_tokens": 3, "cost": 0.5}
+        return httpx.Response(200, json={"data": data[::-1], "usage": usage})
+
+    return handler
+
+
+def test_embed_batches_and_keeps_the_order_of_the_texts() -> None:
+    requests: list[list[str]] = []
+    texts = [str(i) for i in range(EMBEDDING_BATCH_SIZE + 1)]
+
+    result = embed(fake_client(embeddings_handler(requests)), "m", texts)
+
+    assert [len(batch) for batch in requests] == [EMBEDDING_BATCH_SIZE, 1]
+    assert result.vectors == [[float(t)] for t in texts]
+    assert (result.tokens, result.cost) == (6, 1.0)
+
+
+def test_embed_with_a_missing_vector_raises() -> None:
+    body = {"data": [{"index": 0, "embedding": [1.0]}]}
+    client = fake_client(lambda _: httpx.Response(200, json=body))
+
+    with pytest.raises(OpenRouterError, match="1 vectors for 2 texts"):
+        embed(client, "m", ["a", "b"])
+
+
+def test_embed_unexpected_shape_raises() -> None:
+    client = fake_client(lambda _: httpx.Response(200, json={"data": "x"}))
+
+    with pytest.raises(OpenRouterError, match="Unexpected response from /embeddings"):
+        embed(client, "m", ["a"])

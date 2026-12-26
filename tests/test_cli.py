@@ -1,5 +1,6 @@
 """The command line, with the agent replaced by a stub (no network)."""
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -7,7 +8,7 @@ import pytest
 
 from feature_analyst import cli
 from feature_analyst.agent import AgentResult, IterationLimitError
-from feature_analyst.answer import FinalAnswer
+from feature_analyst.answer import FinalAnswer, SectionCitation
 from feature_analyst.openrouter import DEFAULT_MODEL, OpenRouterError
 from tests.fake_model import SUBMIT, FakeModel, read, reply, tool_call
 
@@ -25,6 +26,7 @@ def isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(cli, "load_dotenv", lambda: False)
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")
     monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setattr(cli, "DEFAULT_DB", tmp_path / "home" / "checkpoints.sqlite")
 
 
@@ -189,3 +191,100 @@ def test_a_database_that_cannot_be_opened_exits_with_1(
 
     assert code == 1
     assert "error: " in capsys.readouterr().err
+
+
+# --- cost of a failed run ---
+
+
+def test_the_cost_is_shown_when_the_limit_is_reached(
+    sample_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake_chat(monkeypatch, FakeModel(read(), read()))
+
+    code = cli.main(["--repo", str(sample_repo), "--max-iterations", "2", "q"])
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "error: No valid answer after 2 model calls" in err
+    assert f"{DEFAULT_MODEL} · 2 model calls · cost $0.0020\n" in err
+
+
+def test_the_cost_before_an_api_failure_is_shown(
+    sample_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    replies = [read()]
+
+    def chat(*_: Any) -> Any:
+        if replies:
+            return replies.pop()
+        raise OpenRouterError("OpenRouter returned 500: down")
+
+    monkeypatch.setattr(cli, "chat", chat)
+
+    assert cli.main(["--repo", str(sample_repo), "q"]) == 1
+
+    err = capsys.readouterr().err
+    assert "1 model calls · cost $0.0010 · 1 failed request, cost not reported" in err
+
+
+def test_no_cost_is_shown_when_the_model_was_never_called(
+    sample_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake_chat(monkeypatch, FakeModel())
+
+    cli.main(["--repo", str(sample_repo), "--thread", "nope", "q"])
+
+    assert "cost" not in capsys.readouterr().err
+
+
+# --- documentation search ---
+
+
+def test_an_unreachable_database_only_turns_search_docs_off(
+    sample_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@127.0.0.1:1/db")
+    seen = stub_agent(monkeypatch)
+
+    assert cli.main(["--repo", str(sample_repo), "q"]) == 0
+
+    assert seen["extra_tools"] == []
+    assert "search_docs is off" in capsys.readouterr().err
+
+
+def test_a_repository_without_an_index_only_turns_search_docs_off(
+    db_url: str,
+    sample_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    seen = stub_agent(monkeypatch)
+
+    assert cli.main(["--repo", str(sample_repo), "q"]) == 0
+
+    assert seen["extra_tools"] == []
+    assert "feature-analyst-ingest" in capsys.readouterr().err
+
+
+def test_cited_sections_are_printed(
+    sample_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    citation = SectionCitation(file="docs/auth.md", section="Auth > Reset")
+    answer = FinalAnswer(answer="Yes.", cited_files=[], cited_sections=[citation])
+    stub_agent(monkeypatch, replace(ANSWER, answer=answer))
+
+    cli.main(["--repo", str(sample_repo), "q"])
+
+    out = capsys.readouterr().out
+    assert out == "Yes.\n\nDocumentation:\n- docs/auth.md § Auth > Reset\n"

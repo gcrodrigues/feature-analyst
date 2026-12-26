@@ -85,7 +85,7 @@ def test_the_checkpoint_has_only_the_declared_fields(sample_repo: Path) -> None:
 
     assert set(state) == set(AgentState.__annotations__)
     assert state["evidence"] == ["src/auth.py"]
-    assert state["answer"] == SUBMIT
+    assert state["answer"] == {**SUBMIT, "cited_sections": []}
     assert all(m["role"] != "system" for m in state["messages"])
 
 

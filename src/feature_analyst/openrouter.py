@@ -6,8 +6,12 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel, ValidationError
 
+# How many texts go in one embeddings request.
+EMBEDDING_BATCH_SIZE = 64
+
 BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+DEFAULT_EMBEDDING_MODEL = "openai/text-embedding-3-small"
 
 Message = dict[str, Any]
 
@@ -58,6 +62,23 @@ class ChatResult(BaseModel):
     finish_reason: str | None = None
     model: str
     usage: Usage | None = None
+
+
+class _Embedding(BaseModel):
+    index: int
+    embedding: list[float]
+
+
+class _EmbeddingsBody(BaseModel):
+    data: list[_Embedding]
+    usage: Usage | None = None
+
+
+class EmbeddingResult(BaseModel):
+    vectors: list[list[float]]
+    """One per input text, in the same order."""
+    tokens: int = 0
+    cost: float | None = None
 
 
 def load_api_key() -> str:
@@ -141,3 +162,40 @@ def chat(
         raise OpenRouterError(
             f"Unexpected response from /chat/completions: {exc}"
         ) from exc
+
+
+def add_cost(total: float | None, cost: float | None) -> float | None:
+    """Sum two costs, where None means the API did not report one."""
+    if cost is None:
+        return total
+    return (total or 0.0) + cost
+
+
+def embed(client: httpx.Client, model: str, texts: list[str]) -> EmbeddingResult:
+    """Turn each text into a vector, in as many requests as needed."""
+    vectors: list[list[float]] = []
+    tokens = 0
+    cost: float | None = None
+    for start in range(0, len(texts), EMBEDDING_BATCH_SIZE):
+        batch = texts[start : start + EMBEDDING_BATCH_SIZE]
+        payload: Message = {"model": model, "input": batch}
+        body = _request(client, "POST", "/embeddings", payload)
+        try:
+            result = _EmbeddingsBody.model_validate(body)
+        except ValidationError as exc:
+            raise OpenRouterError(
+                f"Unexpected response from /embeddings: {exc}"
+            ) from exc
+        # `index` says which text each vector belongs to. A wrong pairing would not fail
+        # anywhere: it would only make the search return the wrong passages.
+        by_index = {item.index: item.embedding for item in result.data}
+        if len(result.data) != len(batch) or set(by_index) != set(range(len(batch))):
+            raise OpenRouterError(
+                f"Unexpected response from /embeddings: {len(result.data)} vectors "
+                f"for {len(batch)} texts"
+            )
+        vectors.extend(by_index[i] for i in range(len(batch)))
+        if result.usage:
+            tokens += result.usage.total_tokens
+            cost = add_cost(cost, result.usage.cost)
+    return EmbeddingResult(vectors=vectors, tokens=tokens, cost=cost)

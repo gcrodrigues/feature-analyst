@@ -1,0 +1,21 @@
+# Postgres with pgvector for the documentation index.
+# Already have a Postgres with pgvector? Skip this and set DATABASE_URL in .env.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: feature_analyst
+      POSTGRES_PASSWORD: feature_analyst # local only: the port is not exposed outside
+      POSTGRES_DB: feature_analyst
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U feature_analyst"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  db-data:

@@ -7,7 +7,7 @@ Failures come back as text starting with "Error:" instead of raising, so the mod
 can correct itself and the loop keeps going.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -32,6 +32,10 @@ class ToolOutput:
     text: str
     files: tuple[str, ...] = ()
     """Files whose contents are in `text`, so the model can cite them."""
+    sections: tuple[tuple[str, str], ...] = ()
+    """(file, section) of the documentation passages in `text`, citable as sections."""
+    cost: float | None = None
+    """What the tool itself spent, when it calls a paid API."""
 
 
 def normalize_path(root: Path, path: str) -> str:
@@ -140,7 +144,6 @@ AGENT_TOOLS = [
     ),
 ]
 
-TOOLS_BY_NAME = {tool.name: tool for tool in AGENT_TOOLS}
 TOOL_SPECS = [tool.spec() for tool in AGENT_TOOLS]
 
 
@@ -153,11 +156,13 @@ def format_validation_error(exc: ValidationError) -> str:
     return "; ".join(parts)
 
 
-def dispatch(root: Path, name: str, arguments: str) -> ToolOutput:
+def dispatch(
+    root: Path, name: str, arguments: str, tools: Sequence[AgentTool] = AGENT_TOOLS
+) -> ToolOutput:
     """Run the tool the model asked for and return what to send back to it."""
-    tool = TOOLS_BY_NAME.get(name)
+    tool = next((tool for tool in tools if tool.name == name), None)
     if tool is None:
-        available = ", ".join(TOOLS_BY_NAME)
+        available = ", ".join(tool.name for tool in tools)
         return ToolOutput(
             f"Error: unknown tool {name!r}. Available tools: {available}."
         )

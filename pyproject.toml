@@ -11,12 +11,16 @@ dependencies = [
     "httpx>=0.29.0",
     "langgraph>=1.3.6",
     "langgraph-checkpoint-sqlite>=3.2.0",
+    "pgvector>=0.4",
+    "psycopg[binary]>=3.2",
     "pydantic>=2.14.3",
     "python-dotenv>=1.2.4",
 ]
 
 [project.scripts]
 feature-analyst = "feature_analyst:main"
+feature-analyst-ingest = "feature_analyst.ingest:main"
+feature-analyst-recall = "feature_analyst.recall:main"
 
 [build-system]
 requires = ["uv_build>=0.9.27,<0.10.0"]

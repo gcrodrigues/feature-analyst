@@ -1,5 +1,7 @@
 """The texts the agent sends to the model."""
 
+from collections.abc import Collection
+
 from feature_analyst.answer import SUBMIT_ANSWER
 
 SYSTEM_PROMPT = """\
@@ -19,7 +21,27 @@ support it. Cite only files you opened with read_file or that search_code matche
 Seeing a name in list_files is not enough.
 """
 
+DOCS_PROMPT = """
+This repository also has its documentation indexed, and search_docs searches it by \
+meaning:
+- Use search_docs for how something is meant to be used or configured, and why. Use \
+search_code and read_file for how the code works. Use both when the question needs it.
+- Write the query as a question or description, not as a single keyword. If the \
+passages do not answer it, search again with other words.
+- When a passage supports the answer, cite it in cited_sections, copying its file and \
+section exactly as search_docs returned them. Do not put a file you only saw through \
+search_docs in cited_files.
+"""
+
+
+def system_prompt(tool_names: Collection[str]) -> str:
+    """The instructions for the tools that are available in this run."""
+    if "search_docs" in tool_names:
+        return SYSTEM_PROMPT + DOCS_PROMPT
+    return SYSTEM_PROMPT
+
+
 NUDGE_TO_SUBMIT = (
     f"Reply only through tools. If you have the answer, call {SUBMIT_ANSWER} "
-    "with the answer and the cited files."
+    "with the answer and its citations."
 )

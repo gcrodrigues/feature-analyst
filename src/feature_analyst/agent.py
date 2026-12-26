@@ -1,6 +1,6 @@
 """Ask one question to the agent graph, in a new conversation or in a saved one."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -10,6 +10,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 
+from feature_analyst.agent_tools import AGENT_TOOLS, AgentTool
 from feature_analyst.answer import FinalAnswer
 from feature_analyst.graph import (
     AgentContext,
@@ -84,12 +85,15 @@ def run_agent(
     checkpointer: BaseCheckpointSaver[Any] | None = None,
     thread_id: str | None = None,
     resume: bool = False,
+    extra_tools: Sequence[AgentTool] = (),
 ) -> AgentResult:
     """Answer `question` about the repository at `root`, using at most
     `max_iterations` model calls.
 
     With `resume`, the question continues the saved conversation `thread_id`. The
     counters and the cost of the result cover this question only.
+
+    `extra_tools` are offered to the model besides the ones that read the repository.
     """
     graph = build_graph(checkpointer or InMemorySaver())
     thread_id = thread_id or new_thread_id()
@@ -110,13 +114,19 @@ def run_agent(
             {"role": "user", "content": question},
         ],
         "evidence": [],
+        "sections": {},
         "repo": repo,
         "model_calls": 0,
         "tool_calls": 0,
         "cost": None,
         "answer": None,
     }
-    context = AgentContext(root=root, chat_fn=chat_fn, max_iterations=max_iterations)
+    context = AgentContext(
+        root=root,
+        chat_fn=chat_fn,
+        max_iterations=max_iterations,
+        tools=(*AGENT_TOOLS, *extra_tools),
+    )
     for part in graph.stream(
         turn, config, context=context, stream_mode=["custom"], version="v2"
     ):

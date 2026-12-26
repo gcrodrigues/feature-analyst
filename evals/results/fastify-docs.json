@@ -1,0 +1,309 @@
+{
+  "source": "https://github.com/fastify/fastify (v5.12.10)",
+  "commit": "b6effe0d948fc048c6e24fb98e9c3be5655e73e8",
+  "top_k": 5,
+  "indexes": [
+    {
+      "index": "default",
+      "model": "openai/text-embedding-3-small",
+      "max_chars": 1600,
+      "overlap": 200,
+      "chunks": 826,
+      "recall": 0.9,
+      "section_recall": 0.75,
+      "questions": [
+        {
+          "question": "How do I limit how many requests a client can send over a single keep-alive connection?",
+          "file": "docs/Reference/Server.md",
+          "section": "Factory > maxRequestsPerSocket",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How long can a plugin take to load before startup fails, and how do I change that time?",
+          "file": "docs/Reference/Server.md",
+          "section": "Factory > pluginTimeout",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I keep the authorization header out of the log output?",
+          "file": "docs/Reference/Logging.md",
+          "section": "Logging > Log Redaction",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How can I send extra header fields after the response body has been streamed?",
+          "file": "docs/Reference/Reply.md",
+          "section": "Reply > Reply > Methods > .trailer(key, function)",
+          "file_rank": 1,
+          "section_rank": null
+        },
+        {
+          "question": "How do I tell the browser to preload assets before the final response is ready?",
+          "file": "docs/Reference/Reply.md",
+          "section": "Reply > Reply > Methods > .writeEarlyHints(hints, callback)",
+          "file_rank": null,
+          "section_rank": null
+        },
+        {
+          "question": "How can I serve two versions of the same endpoint and pick one from a request header?",
+          "file": "docs/Reference/Routes.md",
+          "section": "Routes > Constraints > Version Constraints",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I run a hook for one route only instead of the whole application?",
+          "file": "docs/Reference/Hooks.md",
+          "section": "Route level hooks",
+          "file_rank": 2,
+          "section_rank": 4
+        },
+        {
+          "question": "Where can I replace the serialized payload right before it is sent to the client?",
+          "file": "docs/Reference/Hooks.md",
+          "section": "Request/Reply Hooks > onSend",
+          "file_rank": 1,
+          "section_rank": 3
+        },
+        {
+          "question": "How do I accept a request body no matter what its content type is?",
+          "file": "docs/Reference/ContentTypeParser.md",
+          "section": "Content-Type Parser > Using addContentTypeParser with fastify.register > Catch-All",
+          "file_rank": 4,
+          "section_rank": null
+        },
+        {
+          "question": "How do I apply an Express-style middleware only to URLs under a certain path?",
+          "file": "docs/Reference/Middleware.md",
+          "section": "Middleware > Restrict Middleware Execution to Certain Paths",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "Which Node.js versions does each major release support, and when does its maintenance end?",
+          "file": "docs/Reference/LTS.md",
+          "section": "Long Term Support > Schedule",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How can I test a route without starting a server on a network port?",
+          "file": "docs/Guides/Testing.md",
+          "section": "Testing > Application > Testing with HTTP injection",
+          "file_rank": 1,
+          "section_rank": null
+        },
+        {
+          "question": "Which error code is raised when a request body is bigger than the limit?",
+          "file": "docs/Reference/Errors.md",
+          "section": "Errors > Fastify Error Codes",
+          "file_rank": 2,
+          "section_rank": 2
+        },
+        {
+          "question": "How do I compare the performance of my branch with the main branch?",
+          "file": "docs/Guides/Benchmarking.md",
+          "section": "Advanced > Compare current branch with main (Gitflow)",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I containerize an app to deploy it on Google Cloud Run?",
+          "file": "docs/Guides/Serverless.md",
+          "section": "Google Cloud Run",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How many CPUs should I give each instance in production to keep latency low?",
+          "file": "docs/Guides/Recommendations.md",
+          "section": "Capacity Planning For Production",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I notice that the user closed the browser while a request is still being processed?",
+          "file": "docs/Guides/Detecting-When-Clients-Abort.md",
+          "section": "Detecting When Clients Abort",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How can I refuse customer traffic until a slow external provider is ready?",
+          "file": "docs/Guides/Delay-Accepting-Requests.md",
+          "section": "Delay Accepting Requests",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "Can I use HTTP/2 without a TLS certificate?",
+          "file": "docs/Reference/HTTP2.md",
+          "section": "HTTP/2 > Plain or insecure",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I check whether a custom property was already added to the request object?",
+          "file": "docs/Reference/Decorators.md",
+          "section": "Decorators > Usage > hasRequestDecorator",
+          "file_rank": null,
+          "section_rank": null
+        }
+      ]
+    },
+    {
+      "index": "small",
+      "model": "openai/text-embedding-3-small",
+      "max_chars": 500,
+      "overlap": 60,
+      "chunks": 1840,
+      "recall": 0.9,
+      "section_recall": 0.75,
+      "questions": [
+        {
+          "question": "How do I limit how many requests a client can send over a single keep-alive connection?",
+          "file": "docs/Reference/Server.md",
+          "section": "Factory > maxRequestsPerSocket",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How long can a plugin take to load before startup fails, and how do I change that time?",
+          "file": "docs/Reference/Server.md",
+          "section": "Factory > pluginTimeout",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I keep the authorization header out of the log output?",
+          "file": "docs/Reference/Logging.md",
+          "section": "Logging > Log Redaction",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How can I send extra header fields after the response body has been streamed?",
+          "file": "docs/Reference/Reply.md",
+          "section": "Reply > Reply > Methods > .trailer(key, function)",
+          "file_rank": 1,
+          "section_rank": null
+        },
+        {
+          "question": "How do I tell the browser to preload assets before the final response is ready?",
+          "file": "docs/Reference/Reply.md",
+          "section": "Reply > Reply > Methods > .writeEarlyHints(hints, callback)",
+          "file_rank": null,
+          "section_rank": null
+        },
+        {
+          "question": "How can I serve two versions of the same endpoint and pick one from a request header?",
+          "file": "docs/Reference/Routes.md",
+          "section": "Routes > Constraints > Version Constraints",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I run a hook for one route only instead of the whole application?",
+          "file": "docs/Reference/Hooks.md",
+          "section": "Route level hooks",
+          "file_rank": 3,
+          "section_rank": 5
+        },
+        {
+          "question": "Where can I replace the serialized payload right before it is sent to the client?",
+          "file": "docs/Reference/Hooks.md",
+          "section": "Request/Reply Hooks > onSend",
+          "file_rank": 1,
+          "section_rank": 4
+        },
+        {
+          "question": "How do I accept a request body no matter what its content type is?",
+          "file": "docs/Reference/ContentTypeParser.md",
+          "section": "Content-Type Parser > Using addContentTypeParser with fastify.register > Catch-All",
+          "file_rank": 3,
+          "section_rank": null
+        },
+        {
+          "question": "How do I apply an Express-style middleware only to URLs under a certain path?",
+          "file": "docs/Reference/Middleware.md",
+          "section": "Middleware > Restrict Middleware Execution to Certain Paths",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "Which Node.js versions does each major release support, and when does its maintenance end?",
+          "file": "docs/Reference/LTS.md",
+          "section": "Long Term Support > Schedule",
+          "file_rank": 1,
+          "section_rank": 2
+        },
+        {
+          "question": "How can I test a route without starting a server on a network port?",
+          "file": "docs/Guides/Testing.md",
+          "section": "Testing > Application > Testing with HTTP injection",
+          "file_rank": 1,
+          "section_rank": null
+        },
+        {
+          "question": "Which error code is raised when a request body is bigger than the limit?",
+          "file": "docs/Reference/Errors.md",
+          "section": "Errors > Fastify Error Codes",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I compare the performance of my branch with the main branch?",
+          "file": "docs/Guides/Benchmarking.md",
+          "section": "Advanced > Compare current branch with main (Gitflow)",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I containerize an app to deploy it on Google Cloud Run?",
+          "file": "docs/Guides/Serverless.md",
+          "section": "Google Cloud Run",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How many CPUs should I give each instance in production to keep latency low?",
+          "file": "docs/Guides/Recommendations.md",
+          "section": "Capacity Planning For Production",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "How do I notice that the user closed the browser while a request is still being processed?",
+          "file": "docs/Guides/Detecting-When-Clients-Abort.md",
+          "section": "Detecting When Clients Abort",
+          "file_rank": 2,
+          "section_rank": 2
+        },
+        {
+          "question": "How can I refuse customer traffic until a slow external provider is ready?",
+          "file": "docs/Guides/Delay-Accepting-Requests.md",
+          "section": "Delay Accepting Requests",
+          "file_rank": 1,
+          "section_rank": 1
+        },
+        {
+          "question": "Can I use HTTP/2 without a TLS certificate?",
+          "file": "docs/Reference/HTTP2.md",
+          "section": "HTTP/2 > Plain or insecure",
+          "file_rank": 1,
+          "section_rank": 2
+        },
+        {
+          "question": "How do I check whether a custom property was already added to the request object?",
+          "file": "docs/Reference/Decorators.md",
+          "section": "Decorators > Usage > hasRequestDecorator",
+          "file_rank": null,
+          "section_rank": null
+        }
+      ]
+    }
+  ]
+}

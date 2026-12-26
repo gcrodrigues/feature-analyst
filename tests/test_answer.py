@@ -47,7 +47,7 @@ def test_missing_cited_files_is_rejected(sample_repo: Path) -> None:
 
 
 def test_empty_citation_list_is_rejected(sample_repo: Path) -> None:
-    with pytest.raises(InvalidAnswerError, match="wrong format: cited_files"):
+    with pytest.raises(InvalidAnswerError, match="cite at least one file"):
         parse_final_answer(sample_repo, args(cited=[]), EVIDENCE)
 
 

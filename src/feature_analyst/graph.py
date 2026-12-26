@@ -18,15 +18,15 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
-from feature_analyst.agent_tools import TOOL_SPECS, dispatch
+from feature_analyst.agent_tools import AGENT_TOOLS, AgentTool, dispatch
 from feature_analyst.answer import (
     SUBMIT_ANSWER,
     SUBMIT_ANSWER_SPEC,
     InvalidAnswerError,
     parse_final_answer,
 )
-from feature_analyst.openrouter import ChatResult, Message
-from feature_analyst.prompts import NUDGE_TO_SUBMIT, SYSTEM_PROMPT
+from feature_analyst.openrouter import ChatResult, Message, add_cost
+from feature_analyst.prompts import NUDGE_TO_SUBMIT, system_prompt
 
 ChatFn = Callable[[list[Message], list[Message]], ChatResult]
 """Sends the conversation and the tool specs to a model and returns its reply."""
@@ -37,12 +37,24 @@ def merge_unique(current: list[str], new: list[str]) -> list[str]:
     return list(dict.fromkeys([*current, *new]))
 
 
+def merge_sections(
+    current: dict[str, list[str]], new: dict[str, list[str]]
+) -> dict[str, list[str]]:
+    """Reducer: `merge_unique` for each file."""
+    merged = dict(current)
+    for file, titles in new.items():
+        merged[file] = merge_unique(merged.get(file, []), titles)
+    return merged
+
+
 class AgentState(TypedDict):
     """What a checkpoint stores. Only plain data (dicts, lists, strings, numbers)."""
 
     # Kept for the whole conversation: updates are combined with the current value.
     messages: Annotated[list[Message], operator.add]
     evidence: Annotated[list[str], merge_unique]
+    # Documentation sections the model has seen, by file.
+    sections: Annotated[dict[str, list[str]], merge_sections]
 
     # The repository this conversation is about, to refuse resuming on another one.
     repo: str
@@ -59,6 +71,7 @@ class AgentUpdate(TypedDict, total=False):
 
     messages: list[Message]
     evidence: list[str]
+    sections: dict[str, list[str]]
     model_calls: int
     tool_calls: int
     cost: float | None
@@ -72,6 +85,7 @@ class AgentContext:
     root: Path
     chat_fn: ChatFn
     max_iterations: int
+    tools: tuple[AgentTool, ...] = tuple(AGENT_TOOLS)
 
 
 def tool_result(call_id: str, content: str) -> Message:
@@ -85,16 +99,15 @@ def call_model(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate
     """Send the conversation to the model and append its reply."""
     # The system prompt is added here instead of being stored, so an old conversation
     # is resumed with the current prompt.
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}, *state["messages"]]
-    result = runtime.context.chat_fn(messages, [*TOOL_SPECS, SUBMIT_ANSWER_SPEC])
-
-    cost = state["cost"]
-    if result.usage and result.usage.cost is not None:
-        cost = (cost or 0.0) + result.usage.cost
+    tools = runtime.context.tools
+    prompt = system_prompt([tool.name for tool in tools])
+    messages = [{"role": "system", "content": prompt}, *state["messages"]]
+    specs = [tool.spec() for tool in tools]
+    result = runtime.context.chat_fn(messages, [*specs, SUBMIT_ANSWER_SPEC])
     return {
         "messages": [result.message.to_message()],
         "model_calls": state["model_calls"] + 1,
-        "cost": cost,
+        "cost": add_cost(state["cost"], result.usage.cost if result.usage else None),
     }
 
 
@@ -108,6 +121,8 @@ def run_tools(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate:
     step = state["model_calls"]
     results: list[Message] = []
     evidence: list[str] = []
+    sections: dict[str, list[str]] = {}
+    cost = state["cost"]
     tool_calls = state["tool_calls"]
     answer: dict[str, Any] | None = None
 
@@ -117,9 +132,11 @@ def run_tools(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate:
             text = "Skipped: the answer was already accepted."
         elif name == SUBMIT_ANSWER:
             try:
-                # state["evidence"] does not include files read in this same step: the
-                # model asked for them but has not seen their contents yet.
-                accepted = parse_final_answer(root, arguments, state["evidence"])
+                # The state does not include what was read in this same step: the model
+                # asked for it but has not seen the contents yet.
+                accepted = parse_final_answer(
+                    root, arguments, state["evidence"], state["sections"]
+                )
             except InvalidAnswerError as exc:
                 log(f"[{step}] rejected answer: {exc}")
                 text = f"Error: {exc}. Fix it and call {SUBMIT_ANSWER} again."
@@ -130,15 +147,20 @@ def run_tools(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate:
         else:
             tool_calls += 1
             log(f"[{step}] {name} {arguments}")
-            output = dispatch(root, name, arguments)
+            output = dispatch(root, name, arguments, runtime.context.tools)
             evidence.extend(output.files)
+            for file, title in output.sections:
+                sections.setdefault(file, []).append(title)
+            cost = add_cost(cost, output.cost)
             text = output.text
         results.append(tool_result(call["id"], text))
 
     return {
         "messages": results,
         "evidence": evidence,
+        "sections": sections,
         "tool_calls": tool_calls,
+        "cost": cost,
         "answer": answer,
     }
 
