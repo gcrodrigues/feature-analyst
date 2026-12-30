@@ -14,12 +14,10 @@ from feature_analyst.agent_tools import AGENT_TOOLS, AgentTool
 from feature_analyst.answer import FinalAnswer
 from feature_analyst.graph import (
     AgentContext,
-    AgentState,
-    ChatFn,
     build_graph,
-    tool_result,
+    new_turn,
 )
-from feature_analyst.openrouter import Message
+from feature_analyst.openrouter import ChatFn, Message, tool_result
 
 DEFAULT_MAX_ITERATIONS = 15
 
@@ -86,6 +84,7 @@ def run_agent(
     thread_id: str | None = None,
     resume: bool = False,
     extra_tools: Sequence[AgentTool] = (),
+    closing_calls: int = 0,
 ) -> AgentResult:
     """Answer `question` about the repository at `root`, using at most
     `max_iterations` model calls.
@@ -94,6 +93,7 @@ def run_agent(
     counters and the cost of the result cover this question only.
 
     `extra_tools` are offered to the model besides the ones that read the repository.
+    In the last `closing_calls` of the limit, the model can only submit its answer.
     """
     graph = build_graph(checkpointer or InMemorySaver())
     thread_id = thread_id or new_thread_id()
@@ -108,24 +108,19 @@ def run_agent(
     if resume:
         _check_resumable(saved, thread_id, repo)
 
-    turn: AgentState = {
-        "messages": [
+    turn = new_turn(
+        repo,
+        [
             *_close_open_tool_calls(saved.get("messages", [])),
             {"role": "user", "content": question},
         ],
-        "evidence": [],
-        "sections": {},
-        "repo": repo,
-        "model_calls": 0,
-        "tool_calls": 0,
-        "cost": None,
-        "answer": None,
-    }
+    )
     context = AgentContext(
         root=root,
         chat_fn=chat_fn,
         max_iterations=max_iterations,
         tools=(*AGENT_TOOLS, *extra_tools),
+        closing_calls=closing_calls,
     )
     for part in graph.stream(
         turn, config, context=context, stream_mode=["custom"], version="v2"

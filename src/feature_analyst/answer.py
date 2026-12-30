@@ -91,7 +91,7 @@ def _find_title(title: str, titles: Sequence[str]) -> str | None:
     return next((t for t in titles if _comparable(t) == wanted), None)
 
 
-def _check_section(
+def check_section(
     root: Path, citation: SectionCitation, seen: Mapping[str, Sequence[str]]
 ) -> SectionCitation:
     """Return the citation with the title as it is in the document."""
@@ -153,5 +153,5 @@ def parse_final_answer(
             + ", ".join(unread)
             + " (open them with read_file or remove them)"
         )
-    checked = [_check_section(root, c, sections) for c in answer.cited_sections]
+    checked = [check_section(root, c, sections) for c in answer.cited_sections]
     return answer.model_copy(update={"cited_sections": checked})

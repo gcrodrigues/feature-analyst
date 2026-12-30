@@ -1,0 +1,29 @@
+{
+  "source": "https://github.com/fastify/fastify (v5.12.10)",
+  "commit": "b6effe0d948fc048c6e24fb98e9c3be5655e73e8",
+  "feature": "Add a bodyLimit option to fastify.register(), so that every route declared inside that plugin uses it as its request body limit. A bodyLimit set on a route still wins over the one of its plugin. Nested plugins inherit the limit of the plugin that contains them, unless they set their own. Routes outside the plugin keep the limit of the server.",
+  "expected_files": [
+    {
+      "file": "lib/plugin-override.js",
+      "reason": "Creates the encapsulated instance of each plugin and is where the register options logLevel and logSerializers are applied to it."
+    },
+    {
+      "file": "lib/route.js",
+      "reason": "Resolves the options of each route, and assigns the body limit of the route context a second time after the plugin loads."
+    },
+    {
+      "file": "types/register.d.ts",
+      "reason": "RegisterOptions lists the options that register accepts."
+    },
+    {
+      "file": "docs/Reference/Plugins.md",
+      "reason": "Lists the options that Fastify itself uses in register."
+    }
+  ],
+  "key_facts": [
+    "Setting the limit on the plugin instance is not enough. lib/route.js sets context._parserOptions.limit = opts.bodyLimit || null after the plugin loads, and with null the parser falls back to its own limit, which is the one of the server. A plan that misses this does not work.",
+    "logLevel already does this: lib/plugin-override.js keeps it in the instance and lib/route.js uses it when the route has none.",
+    "The value needs the validation that the server and route options have (validateBodyLimitOption in lib/route.js).",
+    "request.routeOptions.bodyLimit falls back to the limit of the server, so it must also report the limit of the plugin."
+  ]
+}

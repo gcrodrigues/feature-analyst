@@ -45,3 +45,10 @@ def read(path: str = "src/auth.py", call_id: str = "r") -> ChatResult:
 
 
 SUBMIT = {"answer": "Login is in src/auth.py.", "cited_files": ["src/auth.py"]}
+
+
+def submitted(
+    tool: str, arguments: dict[str, object], call_id: str = "x"
+) -> ChatResult:
+    """A reply that is a single call to `tool`."""
+    return reply(tool_call(tool, arguments, call_id))

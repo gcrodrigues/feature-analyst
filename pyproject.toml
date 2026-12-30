@@ -20,6 +20,8 @@ dependencies = [
 [project.scripts]
 feature-analyst = "feature_analyst:main"
 feature-analyst-ingest = "feature_analyst.ingest:main"
+feature-analyst-plan = "feature_analyst.plan_cli:main"
+feature-analyst-compare = "feature_analyst.compare:main"
 feature-analyst-recall = "feature_analyst.recall:main"
 
 [build-system]

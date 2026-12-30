@@ -1,6 +1,7 @@
 """Minimal synchronous client for the OpenRouter API."""
 
 import os
+from collections.abc import Callable
 from typing import Any, Literal
 
 import httpx
@@ -62,6 +63,14 @@ class ChatResult(BaseModel):
     finish_reason: str | None = None
     model: str
     usage: Usage | None = None
+
+
+ChatFn = Callable[[list[Message], list[Message]], ChatResult]
+"""Sends the conversation and the tool specs to a model and returns its reply."""
+
+
+def tool_result(call_id: str, content: str) -> Message:
+    return {"role": "tool", "tool_call_id": call_id, "content": content}
 
 
 class _Embedding(BaseModel):

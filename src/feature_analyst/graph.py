@@ -3,12 +3,15 @@
     START -> model -> tools -> model ... -> END
                   \\-> nudge -> model
 
+The same graph runs the single agent and, as a subgraph, each specialist. What differs
+between them is in `AgentContext`: prompt, tools, and what counts as a finished answer.
+
 Every node returns only the state fields it changed. LangGraph merges them into the
 state when the step ends, then saves a checkpoint.
 """
 
 import operator
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
@@ -17,19 +20,16 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
+from pydantic import BaseModel
 
 from feature_analyst.agent_tools import AGENT_TOOLS, AgentTool, dispatch
 from feature_analyst.answer import (
-    SUBMIT_ANSWER,
     SUBMIT_ANSWER_SPEC,
     InvalidAnswerError,
     parse_final_answer,
 )
-from feature_analyst.openrouter import ChatResult, Message, add_cost
-from feature_analyst.prompts import NUDGE_TO_SUBMIT, system_prompt
-
-ChatFn = Callable[[list[Message], list[Message]], ChatResult]
-"""Sends the conversation and the tool specs to a model and returns its reply."""
+from feature_analyst.openrouter import ChatFn, Message, add_cost, tool_result
+from feature_analyst.prompts import nudge_to_submit, system_prompt
 
 
 def merge_unique(current: list[str], new: list[str]) -> list[str]:
@@ -78,6 +78,26 @@ class AgentUpdate(TypedDict, total=False):
     answer: dict[str, Any] | None
 
 
+ParseFn = Callable[[Path, str, Collection[str], Mapping[str, Sequence[str]]], BaseModel]
+"""(root, arguments, evidence, sections) -> the accepted answer, or raises
+InvalidAnswerError."""
+
+
+@dataclass(frozen=True)
+class Submission:
+    """The tool that ends the run, and the check its arguments must pass."""
+
+    spec: Message
+    parse: ParseFn
+
+    @property
+    def name(self) -> str:
+        return self.spec["function"]["name"]
+
+
+ANSWER_SUBMISSION = Submission(SUBMIT_ANSWER_SPEC, parse_final_answer)
+
+
 @dataclass(frozen=True)
 class AgentContext:
     """What the nodes need to run but must not be saved in a checkpoint."""
@@ -86,10 +106,26 @@ class AgentContext:
     chat_fn: ChatFn
     max_iterations: int
     tools: tuple[AgentTool, ...] = tuple(AGENT_TOOLS)
+    submission: Submission = ANSWER_SUBMISSION
+    prompt: str | None = None
+    """The system prompt. Default: the one of the single agent, for its tools."""
+    closing_calls: int = 0
+    """In this many last calls, the model can only submit. Without it, a model that
+    keeps investigating reaches the limit and everything it read is lost."""
 
 
-def tool_result(call_id: str, content: str) -> Message:
-    return {"role": "tool", "tool_call_id": call_id, "content": content}
+def new_turn(repo: str, messages: list[Message]) -> AgentState:
+    """The input of a run: the new messages, and the per-question fields restarted."""
+    return {
+        "messages": messages,
+        "evidence": [],
+        "sections": {},
+        "repo": repo,
+        "model_calls": 0,
+        "tool_calls": 0,
+        "cost": None,
+        "answer": None,
+    }
 
 
 # Nodes
@@ -99,11 +135,16 @@ def call_model(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate
     """Send the conversation to the model and append its reply."""
     # The system prompt is added here instead of being stored, so an old conversation
     # is resumed with the current prompt.
-    tools = runtime.context.tools
-    prompt = system_prompt([tool.name for tool in tools])
+    context = runtime.context
+    prompt = context.prompt or system_prompt([tool.name for tool in context.tools])
     messages = [{"role": "system", "content": prompt}, *state["messages"]]
-    specs = [tool.spec() for tool in tools]
-    result = runtime.context.chat_fn(messages, [*specs, SUBMIT_ANSWER_SPEC])
+    specs = [tool.spec() for tool in context.tools]
+    if context.max_iterations - state["model_calls"] <= context.closing_calls:
+        # Not stored either: it is only true for this call.
+        text = f"No more investigation. Call {context.submission.name} now."
+        messages.append({"role": "user", "content": text})
+        specs = []
+    result = context.chat_fn(messages, [*specs, context.submission.spec])
     return {
         "messages": [result.message.to_message()],
         "model_calls": state["model_calls"] + 1,
@@ -112,12 +153,13 @@ def call_model(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate
 
 
 def run_tools(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate:
-    """Run every tool call of the last reply, including submit_answer.
+    """Run every tool call of the last reply, including the submission.
 
     Each call gets exactly one result, even after an accepted answer: the API rejects
     a conversation in which a tool call has no result, and this one may be resumed.
     """
     root, log = runtime.context.root, runtime.stream_writer
+    submission = runtime.context.submission
     step = state["model_calls"]
     results: list[Message] = []
     evidence: list[str] = []
@@ -130,16 +172,16 @@ def run_tools(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate:
         name, arguments = call["function"]["name"], call["function"]["arguments"]
         if answer is not None:
             text = "Skipped: the answer was already accepted."
-        elif name == SUBMIT_ANSWER:
+        elif name == submission.name:
             try:
                 # The state does not include what was read in this same step: the model
                 # asked for it but has not seen the contents yet.
-                accepted = parse_final_answer(
+                accepted = submission.parse(
                     root, arguments, state["evidence"], state["sections"]
                 )
             except InvalidAnswerError as exc:
                 log(f"[{step}] rejected answer: {exc}")
-                text = f"Error: {exc}. Fix it and call {SUBMIT_ANSWER} again."
+                text = f"Error: {exc}. Fix it and call {submission.name} again."
             else:
                 log(f"[{step}] answer accepted")
                 answer = accepted.model_dump()
@@ -166,11 +208,12 @@ def run_tools(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate:
 
 
 def nudge(state: AgentState, runtime: Runtime[AgentContext]) -> AgentUpdate:
-    """The model replied with text: remind it to answer through submit_answer."""
+    """The model replied with text: remind it to use the submission tool."""
     runtime.stream_writer(
         f"[{state['model_calls']}] model replied with text instead of a tool call"
     )
-    return {"messages": [{"role": "user", "content": NUDGE_TO_SUBMIT}]}
+    text = nudge_to_submit(runtime.context.submission.name)
+    return {"messages": [{"role": "user", "content": text}]}
 
 
 # Edges
@@ -193,7 +236,7 @@ def route_next_turn(state: AgentState, runtime: Runtime[AgentContext]) -> str:
 AgentGraph = CompiledStateGraph[AgentState, AgentContext, AgentState, AgentState]
 
 
-def build_graph(checkpointer: BaseCheckpointSaver[Any]) -> AgentGraph:
+def build_graph(checkpointer: BaseCheckpointSaver[Any] | None = None) -> AgentGraph:
     builder = StateGraph(AgentState, context_schema=AgentContext)
     builder.add_node("model", call_model)
     builder.add_node("tools", run_tools)

@@ -41,7 +41,11 @@ def system_prompt(tool_names: Collection[str]) -> str:
     return SYSTEM_PROMPT
 
 
-NUDGE_TO_SUBMIT = (
-    f"Reply only through tools. If you have the answer, call {SUBMIT_ANSWER} "
-    "with the answer and its citations."
-)
+def nudge_to_submit(submit_tool: str) -> str:
+    return (
+        f"Reply only through tools. If you have the answer, call {submit_tool} "
+        "with the answer and its citations."
+    )
+
+
+NUDGE_TO_SUBMIT = nudge_to_submit(SUBMIT_ANSWER)

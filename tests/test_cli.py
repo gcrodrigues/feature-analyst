@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from feature_analyst import cli
+from feature_analyst import cli, session
 from feature_analyst.agent import AgentResult, IterationLimitError
 from feature_analyst.answer import FinalAnswer, SectionCitation
 from feature_analyst.openrouter import DEFAULT_MODEL, OpenRouterError
@@ -133,7 +133,7 @@ def fake_chat(monkeypatch: pytest.MonkeyPatch, model: FakeModel) -> None:
     def chat(_client: Any, _model: str, messages: Any, tools: Any) -> Any:
         return model(messages, tools)
 
-    monkeypatch.setattr(cli, "chat", chat)
+    monkeypatch.setattr(session, "chat", chat)
 
 
 def test_a_conversation_continues_in_another_run_by_its_id(
@@ -223,7 +223,7 @@ def test_the_cost_before_an_api_failure_is_shown(
             return replies.pop()
         raise OpenRouterError("OpenRouter returned 500: down")
 
-    monkeypatch.setattr(cli, "chat", chat)
+    monkeypatch.setattr(session, "chat", chat)
 
     assert cli.main(["--repo", str(sample_repo), "q"]) == 1
 
