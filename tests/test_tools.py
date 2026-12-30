@@ -171,6 +171,81 @@ def test_read_file_truncates_long_files(repo: Path) -> None:
     assert "truncated" in result.lower()
 
 
+@pytest.fixture
+def numbered(repo: Path) -> Path:
+    """A file whose lines are "line 1" to "line 10"."""
+    text = "".join(f"line {n}\n" for n in range(1, 11))
+    (repo / "numbered.txt").write_text(text, encoding="utf-8")
+    return repo
+
+
+def test_read_file_returns_only_the_lines_asked_for(numbered: Path) -> None:
+    result = read_file(numbered, "numbered.txt", start_line=4, line_count=2)
+
+    assert result == (
+        "line 4\nline 5\n\n[showing lines 4-5 of 10; continue with start_line=6]"
+    )
+
+
+def test_read_file_from_a_line_to_the_end(numbered: Path) -> None:
+    result = read_file(numbered, "numbered.txt", start_line=9)
+
+    assert result == "line 9\nline 10\n\n[showing lines 9-10 of 10]"
+
+
+def test_read_file_asking_for_more_lines_than_there_are(numbered: Path) -> None:
+    whole = read_file(numbered, "numbered.txt")
+
+    assert read_file(numbered, "numbered.txt", line_count=500) == whole
+    assert "[" not in whole
+
+
+def test_a_long_file_can_be_read_to_the_end_by_following_the_notices(
+    repo: Path,
+) -> None:
+    lines = [f"{n} " + "x" * 50 for n in range(1, 101)]
+    (repo / "long.txt").write_text("\n".join(lines), encoding="utf-8")
+
+    seen: list[str] = []
+    start: int | None = 1
+    while start is not None:
+        result = read_file(repo, "long.txt", start_line=start, max_chars=1000)
+        body, _, note = result.rpartition("\n\n[")
+        seen.extend(body.splitlines())
+        _, found, following = note.partition("start_line=")
+        start = int(following.rstrip("]")) if found else None
+
+    assert seen == lines
+
+
+def test_a_line_over_the_limit_does_not_block_the_next_ones(repo: Path) -> None:
+    (repo / "min.js").write_text("a" * 500 + "\nend\n", encoding="utf-8")
+
+    first = read_file(repo, "min.js", max_chars=100)
+
+    assert "showing 100 of its 501 characters; continue with start_line=2" in first
+    assert read_file(repo, "min.js", start_line=2, max_chars=100).startswith("end")
+
+
+def test_read_file_past_the_end_says_how_many_lines_there_are(numbered: Path) -> None:
+    with pytest.raises(ToolError, match="10 lines"):
+        read_file(numbered, "numbered.txt", start_line=11)
+
+
+@pytest.mark.parametrize("kwargs", [{"start_line": 0}, {"line_count": 0}])
+def test_read_file_rejects_numbers_below_one(
+    numbered: Path, kwargs: dict[str, int]
+) -> None:
+    with pytest.raises(ToolError, match="at least 1"):
+        read_file(numbered, "numbered.txt", **kwargs)
+
+
+def test_read_file_of_an_empty_file(repo: Path) -> None:
+    (repo / "empty.txt").write_text("", encoding="utf-8")
+
+    assert read_file(repo, "empty.txt") == ""
+
+
 def test_read_file_rejects_path_outside_root(repo: Path) -> None:
     with pytest.raises(PathOutsideRootError):
         read_file(repo, "../repo-evil/secret.txt")

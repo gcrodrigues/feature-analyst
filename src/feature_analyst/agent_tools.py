@@ -55,6 +55,14 @@ class ReadFileArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     path: str = Field(description="File to read, relative to the repository root.")
+    start_line: int = Field(
+        default=1, ge=1, description="First line to return, counting from 1."
+    )
+    line_count: int | None = Field(
+        default=None,
+        ge=1,
+        description="How many lines to return. Default: to the end of the file.",
+    )
 
 
 class SearchCodeArgs(BaseModel):
@@ -80,7 +88,7 @@ def _run_list_files(root: Path, args: ListFilesArgs) -> ToolOutput:
 
 
 def _run_read_file(root: Path, args: ReadFileArgs) -> ToolOutput:
-    text = read_file(root, args.path)
+    text = read_file(root, args.path, args.start_line, args.line_count)
     return ToolOutput(text, files=(normalize_path(root, args.path),))
 
 
@@ -129,7 +137,11 @@ AGENT_TOOLS = [
     ),
     AgentTool(
         name="read_file",
-        description="Read the full text of one file of the repository.",
+        description=(
+            "Read one file of the repository, or part of it. Long files are cut, and "
+            "a note at the end says which start_line continues. To read around a "
+            "search_code match, pass a start_line a little before its line number."
+        ),
         args_model=ReadFileArgs,
         run=_run_read_file,
     ),

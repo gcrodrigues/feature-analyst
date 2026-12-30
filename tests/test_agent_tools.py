@@ -64,6 +64,24 @@ def test_read_file_returns_the_text(sample_repo: Path) -> None:
     assert result.startswith("def login(user):")
 
 
+def test_read_file_accepts_a_range(sample_repo: Path) -> None:
+    arguments = '{"path": "src/auth.py", "start_line": 2, "line_count": 1}'
+
+    result = dispatch(sample_repo, "read_file", arguments)
+
+    assert result.text.startswith("    return check_password(user)")
+    assert result.files == ("src/auth.py",)
+
+
+def test_read_file_range_out_of_bounds_is_an_error(sample_repo: Path) -> None:
+    below = dispatch(sample_repo, "read_file", '{"path": "README.md", "start_line": 0}')
+    past = dispatch(sample_repo, "read_file", '{"path": "README.md", "start_line": 9}')
+
+    assert below.text.startswith("Error: invalid arguments for read_file: start_line")
+    assert past.text == "Error: start_line 9 is past the end: 1 lines"
+    assert past.files == ()
+
+
 def test_search_code_returns_path_line_and_text(sample_repo: Path) -> None:
     result = dispatch(sample_repo, "search_code", '{"query": "login"}').text
 

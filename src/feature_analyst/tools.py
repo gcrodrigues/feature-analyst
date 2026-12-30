@@ -72,8 +72,19 @@ def list_files(root: Path, path: str = ".", max_entries: int = 500) -> list[str]
     return _collect_files(root, path)[:max_entries]
 
 
-def read_file(root: Path, path: str, max_chars: int = 20_000) -> str:
-    """Return the text of a file, cut at `max_chars` with a 'truncated' notice."""
+def read_file(
+    root: Path,
+    path: str,
+    start_line: int = 1,
+    line_count: int | None = None,
+    max_chars: int = 20_000,
+) -> str:
+    """Return the text of a file, or `line_count` lines of it from `start_line`.
+
+    Lines are numbered from 1, as in `search_code`. At most `max_chars` characters are
+    returned, cut at the end of a line. When lines are left out, a notice says which
+    ones are shown and where to continue.
+    """
     file = resolve_in_root(root, path)
     if is_secret(Path(path)) or is_secret(file.relative_to(root.resolve())):
         raise SecretFileError(f"{path} may contain secrets and cannot be read")
@@ -81,16 +92,46 @@ def read_file(root: Path, path: str, max_chars: int = 20_000) -> str:
         raise ToolError(f"File does not exist: {path}")
     if not file.is_file():
         raise ToolError(f"Path is not a file: {path}")
+    if start_line < 1 or (line_count is not None and line_count < 1):
+        raise ToolError("start_line and line_count must be at least 1")
     try:
         text = file.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         raise ToolError(f"File is not text (binary?): {path}")
-    if len(text) > max_chars:
-        return (
-            text[:max_chars]
-            + f"\n\n[truncated: showing {max_chars} of {len(text)} characters]"
+
+    lines = text.splitlines(keepends=True)
+    total = len(lines)
+    if start_line > max(total, 1):
+        raise ToolError(f"start_line {start_line} is past the end: {total} lines")
+    wanted = lines[start_line - 1 :][:line_count]
+
+    shown: list[str] = []
+    size = 0
+    for line in wanted:
+        if size + len(line) > max_chars:
+            break
+        shown.append(line)
+        size += len(line)
+    if wanted and not shown:
+        # A single line over the limit, as in a minified file. Moving on to the next
+        # line is the only way forward, so the notice must not repeat this one.
+        body = wanted[0][:max_chars]
+        note = (
+            f"truncated: line {start_line} of {total} is too long, "
+            f"showing {max_chars} of its {len(wanted[0])} characters"
         )
-    return text
+        last = start_line
+    else:
+        body = "".join(shown)
+        last = start_line + len(shown) - 1
+        note = f"showing lines {start_line}-{last} of {total}"
+        if len(shown) < len(wanted):
+            note = f"truncated: {note}"
+        elif len(shown) == total:
+            return body
+    if last < total:
+        note += f"; continue with start_line={last + 1}"
+    return f"{body.rstrip()}\n\n[{note}]"
 
 
 def search_code(
