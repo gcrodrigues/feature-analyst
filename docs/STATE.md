@@ -1,7 +1,31 @@
 # Project state
 
 ## Current phase
-Phase 2 · RAG as a tool. **Closed on 2026-12-26.** Next: phase 3 · Multi-agent.
+Phase 3 · Multi-agent. **Closed on 2026-12-29.** Next: phase 4 · Human approval, persistence and memory.
+
+Phase 3 is done when a feature request produces an impact report and a plan, the test of the critic passes, and the comparison with the single agent is recorded.
+
+| Step | Delivers | Status |
+| --- | --- | --- |
+| 0 · Fix | `read_file` with `start_line` and `line_count` | Done (Claude) |
+| 1 · Contracts | `contracts.py` | Done (Claude) |
+| 2 · Specialists | `code_explorer` and `docs_researcher` as subgraphs | Done (Claude), real runs on 2026-12-29 |
+| 3 · Router | `Send`, one run per question | Done (Claude), real runs on 2026-12-29 |
+| 4 · Planner | Impact report and plan from the findings only | Done (Claude), real runs on 2026-12-29 |
+| 5 · Critic | Checks in code, then the model; at most two revisions | Done (Claude), real runs on 2026-12-29 |
+| 6 · Test | A plan with a file that does not exist is rejected | Done (Claude) |
+| 7 · Comparison | `feature-analyst-compare`, `docs/notes/phase-3.md` | Done: three runs of each |
+
+Comparison on 2026-12-29 (`bodyLimit` in `fastify.register()`, deepseek/deepseek-v4.1-flash, mean of three runs):
+
+| System | Expected files | Working plans | Model calls | Cost (USD) |
+| --- | --- | --- | --- | --- |
+| Single agent | 4/4 | 2 of 3 | 28.7 | 0.0550 |
+| Multi-agent | 4/4 | 2 of 3 | 82.0 | 0.1026 |
+
+The multi-agent system was not more accurate on this request and cost 1.9 times as much.
+
+Phase 2 · RAG as a tool. Closed on 2026-12-26.
 
 Phase 2 is done when recall@5 is measured and recorded, and the agent cites file and section when it answers from the documentation.
 
@@ -51,7 +75,7 @@ Phase 0 was closed on 2026-12-26. Its `for` loop is in the git history (`agent.p
 - .env with OPENROUTER_API_KEY (not committed); `.env.example` committed; `.DS_Store` ignored
 - CLAUDE.md with rules for Claude Code
 - Public repository on GitHub
-- 187 tests, pyright 0 errors, ruff clean. 10 of them need Postgres with pgvector and are skipped unless `TEST_DATABASE_URL` is set
+- 268 tests, pyright 0 errors, ruff clean. 10 of them need Postgres with pgvector and are skipped unless `TEST_DATABASE_URL` is set
 - CLI checked end to end against a local fake OpenRouter server: rejected citation, retry, accepted answer, then the same conversation resumed in a second process
 
 ## Structure
@@ -67,6 +91,15 @@ Phase 0 was closed on 2026-12-26. Its `for` loop is in the git history (`agent.p
 - src/feature_analyst/doc_search.py: the `search_docs` tool
 - src/feature_analyst/ingest.py, recall.py: the two commands of phase 2
 - evals/: question sets, and their results in evals/results/
+- src/feature_analyst/contracts.py: what the agents of phase 3 send to each other
+- src/feature_analyst/plan_graph.py: `PlanState`, nodes and edges of the planning system
+- src/feature_analyst/specialists.py: runs the graph of `graph.py` as a subgraph, one question at a time
+- src/feature_analyst/plan_prompts.py: prompts of the router, specialists, planner and critic
+- src/feature_analyst/findings.py, plan_checks.py: what code verifies in a report and in a plan
+- src/feature_analyst/structured.py: one question to a model with a validated answer
+- src/feature_analyst/planning.py, render.py, plan_cli.py: run it, print it, `feature-analyst-plan`
+- src/feature_analyst/compare.py: `feature-analyst-compare`
+- src/feature_analyst/session.py, usage.py: model and index for the commands; tokens and cost by agent
 - src/feature_analyst/cli.py: argparse entry point (`feature-analyst`, `python -m feature_analyst`)
 - tests/: one test file per module; `conftest.py` has the `sample_repo` fixture, `fake_model.py` the scripted model
 - docs/: state and per-phase notes
@@ -107,16 +140,24 @@ Phase 0 was closed on 2026-12-26. Its `for` loop is in the git history (`agent.p
 - Chunks: one per Markdown section, at most 1,600 characters, 200 of overlap. Reasons in `docs/notes/phase-2.md`
 - Indexes are identified by repository path and name; the agent uses `default`. Search is exact, with no HNSW index
 - `cited_sections` accepts only sections that `search_docs` returned and that are still in the file
+- Two commands: `feature-analyst` is still the single agent, `feature-analyst-plan` is the planning system
+- Phase 3 coordination: router inside a custom workflow, with `Send`. Reasons in `docs/notes/phase-3.md`
+- Comparison request: `bodyLimit` in `fastify.register()`. Fastify and not the MX Clinics API because the results are published
+- In `feature-analyst-compare` the single agent also has its last three calls kept for submitting, like the specialists. The `feature-analyst` command does not
 - Without `DATABASE_URL`, a reachable database or an index, the agent runs without `search_docs`
 
 ## Open problems
-- **`read_file` cannot reach the end of long files.** It returns the first 20,000 characters and has no offset. In the real run of phase 2 the agent opened a 30,656-character file three times and got the same beginning each time. Suggested fix, before phase 3: optional start line and line count
+- **The critic approved a wrong plan** in one of three runs: it saw the symptom and put it in the notes that do not block. Phase 5 has to measure how often this happens
+- Agents investigate until their calls run out instead of stopping when they have the answer: 28 or 29 calls per question in the code explorers, 49% of the cost
+- The expected files do not separate good plans from bad ones. Phase 5 needs a rubric for the approach
+- **First task of phase 5:** accept a documentation folder outside `--repo`. The code of the MX Clinics API and its endpoint docs are in different projects, and citations are only accepted inside `--repo`
+- The planner cannot ask for more investigation, and an API failure in any agent loses the whole run (see the limits in `docs/notes/phase-3.md`)
 - Documentation search misses 2 of the 20 questions by document and 3 more by section, with both chunk sizes. The cause was not investigated: the results file does not keep the passages returned
 - The MX Clinics endpoint docs exist in Markdown and in Notion. Citations are checked inside `--repo`, so the Markdown files must be inside the folder passed there. Ingesting sends their text to the embedding provider
 - The index is not updated when documents change: run the ingestion again
 - No run against the MX Clinics API yet, so cost on a real-size repository is unknown
 - A resumed conversation sends its whole history again, including every file read (up to 20,000 characters per `read_file`). Cost and context grow with each question. Measure tokens per run
 - Saved conversations are never deleted
-- Interview tests: phase 0 was skipped; for phase 1 Claude wrote the model answers and the owner reported the review as done; the code of steps 2 to 6 of phase 0 and all of phases 1 and 2 was written by Claude. For phase 2 Claude also wrote the model answers
-- CLAUDE.md still says Claude must not write state, nodes, edges or prompts, which is not how phases 1 and 2 were done
+- Interview tests: phase 0 was skipped; for phase 1 Claude wrote the model answers and the owner reported the review as done; the code of steps 2 to 6 of phase 0 and all of phases 1 and 2 was written by Claude. For phases 2 and 3 Claude also wrote the model answers
+- CLAUDE.md still says Claude must not write state, nodes, edges or prompts, which is not how phases 1 to 3 were done
 - Cost per run is printed by the CLI, also when it ends in an error, but not yet recorded anywhere

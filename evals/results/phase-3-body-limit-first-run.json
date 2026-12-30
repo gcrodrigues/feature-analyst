@@ -1,0 +1,489 @@
+{
+  "source": "https://github.com/fastify/fastify (v5.12.10)",
+  "commit": "b6effe0d948fc048c6e24fb98e9c3be5655e73e8",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "max_iterations": 30,
+  "feature": "Add a bodyLimit option to fastify.register(), so that every route declared inside that plugin uses it as its request body limit. A bodyLimit set on a route still wins over the one of its plugin. Nested plugins inherit the limit of the plugin that contains them, unless they set their own. Routes outside the plugin keep the limit of the server.",
+  "runs": [
+    {
+      "system": "single agent",
+      "run": 1,
+      "error": "IterationLimitError: No valid answer after 30 model calls. Try a more specific question or raise --max-iterations.",
+      "seconds": 213.9,
+      "model_calls": 30,
+      "prompt_tokens": 773223,
+      "completion_tokens": 44486,
+      "cost": 0.031863369999999995,
+      "expected_found": [],
+      "expected_missing": [
+        "lib/plugin-override.js",
+        "lib/route.js",
+        "types/register.d.ts",
+        "docs/Reference/Plugins.md"
+      ],
+      "missing_paths": [],
+      "by_role": {
+        "single agent": {
+          "model_calls": 30,
+          "failed_calls": 0,
+          "prompt_tokens": 773223,
+          "completion_tokens": 44486,
+          "cost": 0.03186305
+        },
+        "search_docs": {
+          "model_calls": 0,
+          "failed_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "cost": 3.2e-07
+        }
+      },
+      "details": {},
+      "output": ""
+    },
+    {
+      "system": "multi-agent",
+      "run": 1,
+      "error": null,
+      "seconds": 253.6,
+      "model_calls": 95,
+      "prompt_tokens": 1788864,
+      "completion_tokens": 97165,
+      "cost": 0.14036281903999998,
+      "expected_found": [
+        "lib/plugin-override.js",
+        "lib/route.js",
+        "types/register.d.ts",
+        "docs/Reference/Plugins.md"
+      ],
+      "expected_missing": [],
+      "missing_paths": [
+        "test/plugin-body-limit.test.js"
+      ],
+      "by_role": {
+        "router": {
+          "model_calls": 1,
+          "failed_calls": 0,
+          "prompt_tokens": 1024,
+          "completion_tokens": 1632,
+          "cost": 0.0008288
+        },
+        "code_explorer": {
+          "model_calls": 78,
+          "failed_calls": 0,
+          "prompt_tokens": 1543411,
+          "completion_tokens": 39672,
+          "cost": 0.06517747903999999
+        },
+        "docs_researcher": {
+          "model_calls": 14,
+          "failed_calls": 0,
+          "prompt_tokens": 225738,
+          "completion_tokens": 7617,
+          "cost": 0.010853220000000002
+        },
+        "search_docs": {
+          "model_calls": 0,
+          "failed_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "cost": 3.2199999999999997e-06
+        },
+        "planner": {
+          "model_calls": 1,
+          "failed_calls": 0,
+          "prompt_tokens": 7880,
+          "completion_tokens": 33721,
+          "cost": 0.0428292
+        },
+        "critic": {
+          "model_calls": 1,
+          "failed_calls": 0,
+          "prompt_tokens": 10811,
+          "completion_tokens": 14523,
+          "cost": 0.0206709
+        }
+      },
+      "details": {
+        "approved": true,
+        "problems": [],
+        "drafts": 1,
+        "requests": [
+          {
+            "specialist": "code_explorer",
+            "objective": "Explain how the request body limit is currently determined at runtime in this repository: where the server-wide body limit option is read and stored, where a route's own bodyLimit option is read and applied, and how the two interact (including the default value and how the limit reaches the actual body-parsing step).",
+            "known": [
+              "The feature request adds a bodyLimit option to fastify.register() so every route declared inside that plugin uses it as its request body limit.",
+              "A bodyLimit set on a route must still win over the one of its enclosing plugin.",
+              "Routes outside the plugin keep the limit of the server."
+            ],
+            "expected": "Identify the concrete code locations and data flow involved in resolving a request's body limit today (server default, route override, default value, where it is consumed), so it is clear which code must change to introduce a plugin-level limit."
+          },
+          {
+            "specialist": "code_explorer",
+            "objective": "Explain how options passed to fastify.register() are stored and propagated to the routes declared inside that plugin and to nested plugins: what per-plugin context/state object exists, what it inherits from its parent, and how code running inside a plugin can read its own plugin-level configuration. Also describe how plugin encapsulation affects the visibility of such state.",
+            "known": [
+              "The feature request adds a bodyLimit option to fastify.register(), inherited by all routes declared inside that plugin.",
+              "Nested plugins must inherit the limit of the plugin that contains them, unless they set their own.",
+              "Routes outside the plugin keep the limit of the server."
+            ],
+            "expected": "Identify the mechanism for plugin-level option inheritance (the per-plugin context/state and how it is created, inherited and read by routes), so it is clear where a plugin-level bodyLimit would be stored and how nested plugins would inherit it."
+          },
+          {
+            "specialist": "code_explorer",
+            "objective": "Describe how the bodyLimit option is currently typed in the public TypeScript definitions, both as a server option and as a route option, and where the options accepted by fastify.register() are typed (including the generic parameter shape for plugin options).",
+            "known": [
+              "The feature request adds a bodyLimit option to fastify.register(), typed for TypeScript users as well as runtime.",
+              "A route-level bodyLimit must still override the plugin-level one."
+            ],
+            "expected": "Identify the type declaration files and interfaces that define bodyLimit today and the interface that types register() options, so it is clear which type declarations must be extended for a plugin-level bodyLimit."
+          },
+          {
+            "specialist": "docs_researcher",
+            "objective": "Explain how the bodyLimit option is documented today: as a server option and as a per-route option, its documented default value, and any documented rules about option inheritance or overriding in encapsulated plugins. List the documentation pages/sections that describe it and would need to change if a bodyLimit option were added to fastify.register().",
+            "known": [
+              "The feature request adds a bodyLimit option to fastify.register() so every route declared inside that plugin uses it as its request body limit.",
+              "A bodyLimit set on a route still wins over the one of its plugin; nested plugins inherit the limit of the plugin that contains them unless they set their own.",
+              "Routes outside the plugin keep the limit of the server."
+            ],
+            "expected": "List the documentation locations describing server and route bodyLimit, its default, and plugin encapsulation/inheritance rules, indicating which of them would need updating for a plugin-level bodyLimit."
+          }
+        ],
+        "findings": [
+          {
+            "file": "fastify.js",
+            "section": null,
+            "excerpt": "  validateBodyLimitOption(options.bodyLimit)",
+            "reason": "In processOptions, the server-wide bodyLimit option passed to fastify(...) is validated using the same validator used for routes (validateBodyLimitOption is imported from ./lib/route)."
+          },
+          {
+            "file": "fastify.js",
+            "section": null,
+            "excerpt": "  options.bodyLimit = options.bodyLimit || defaultInitOptions.bodyLimit",
+            "reason": "The server-wide bodyLimit default is applied here: if the user passed nothing (falsy), options.bodyLimit becomes defaultInitOptions.bodyLimit (1048576). This is the value later frozen into initialConfig."
+          },
+          {
+            "file": "lib/config-validator.js",
+            "section": null,
+            "excerpt": "    if(data.bodyLimit === undefined){        data.bodyLimit = 1048576;    }",
+            "reason": "The config validator also defaults bodyLimit to 1048576, so both the explicit `|| defaultInitOptions.bodyLimit` in fastify.js and the JSON-schema validator coerce the value; defaultInitOptions exposes bodyLimit: 1048576."
+          },
+          {
+            "file": "fastify.js",
+            "section": null,
+            "excerpt": "    [kBodyLimit]: options.bodyLimit,",
+            "reason": "The server-wide limit is stored on the root fastify instance under the kBodyLimit symbol (fastify.js top of the fastify() factory). Child/plugin instances inherit this via prototype (Object.create(old) in plugin-override.js), which is why kBodyLimit is currently a server-scoped value."
+          },
+          {
+            "file": "fastify.js",
+            "section": null,
+            "excerpt": "    [kContentTypeParser]: new ContentTypeParser(      options.bodyLimit,",
+            "reason": "The server-wide bodyLimit is also passed into the root ContentTypeParser constructor, so the built-in application/json and text/plain parsers carry it as their own parser.bodyLimit (used later as the fallback in rawBody)."
+          },
+          {
+            "file": "lib/context.js",
+            "section": null,
+            "excerpt": "  this._parserOptions = {    limit: bodyLimit || server[kBodyLimit]  }",
+            "reason": "The per-route Context stores the effective parser limit at construction: the route's own bodyLimit (constructor argument) if set, otherwise the server's kBodyLimit symbol value. This is the field consumed at request-parsing time."
+          },
+          {
+            "file": "lib/route.js",
+            "section": null,
+            "excerpt": "        childLoggerFactory: opts.childLoggerFactory,        bodyLimit: opts.bodyLimit,",
+            "reason": "In route(), the route's own bodyLimit option (opts.bodyLimit) is passed into the new Context, so it wins over the server default there (bodyLimit || server[kBodyLimit])."
+          },
+          {
+            "file": "lib/route.js",
+            "section": null,
+            "excerpt": "        context._parserOptions.limit = opts.bodyLimit || null",
+            "reason": "Later, in the route's after() callback, the context limit is overwritten: it becomes the route bodyLimit or null. This override means a route without bodyLimit ends up with limit === null, deferring to the content-type parser's own bodyLimit in rawBody."
+          },
+          {
+            "file": "lib/route.js",
+            "section": null,
+            "excerpt": "    validateBodyLimitOption(opts.bodyLimit)",
+            "reason": "The route's bodyLimit is validated when the route is declared (inside route()), throwing FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT for non-integers or values <= 0."
+          },
+          {
+            "file": "lib/route.js",
+            "section": null,
+            "excerpt": "  if (!Number.isInteger(bodyLimit) || bodyLimit <= 0) {    throw new FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT(bodyLimit)  }",
+            "reason": "The body of validateBodyLimitOption: undefined is allowed (early return means 'fall back to server/plugin limit'), otherwise it must be an integer > 0. Note it currently rejects any non-integer and does not consult any enclosing-scope value."
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "section": null,
+            "excerpt": "  if (parser.asString === true || parser.asBuffer === true) {    rawBody(      request,      reply,      reply[kRouteContext]._parserOptions,      parser,      done    )",
+            "reason": "At request time, the content-type parser passes reply[kRouteContext]._parserOptions (the context field holding { limit }) into rawBody; this is the actual consumption point of the resolved body limit."
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "section": null,
+            "excerpt": "  const limit = options.limit === null ? parser.bodyLimit : options.limit",
+            "reason": "rawBody computes the effective limit: if options.limit is null (route declared no bodyLimit, because route.js set it to null) it falls back to parser.bodyLimit; otherwise it uses options.limit. The resulting `limit` is compared against content-length and accumulated body size, throwing FST_ERR_CTP_BODY_TOO_LARGE when exceeded."
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "section": null,
+            "excerpt": "  this.bodyLimit = bodyLimit",
+            "reason": "The Parser constructor stores its own bodyLimit; for the built-in parsers this comes from the ContentTypeParser constructor (server-wide bodyLimit), and for custom parsers from opts.bodyLimit defaulting to the instance's kBodyLimit."
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "section": null,
+            "excerpt": "  if (!opts.bodyLimit) opts.bodyLimit = this[kBodyLimit]",
+            "reason": "addContentTypeParser defaults a custom parser's bodyLimit to the current instance's kBodyLimit symbol when the user did not supply one, i.e. the server-wide limit."
+          },
+          {
+            "file": "lib/request.js",
+            "section": null,
+            "excerpt": "      const routeLimit = context._parserOptions.limit      const serverLimit = context.server.initialConfig.bodyLimit",
+            "reason": "request.routeOptions.bodyLimit reports the effective limit to users: route limit (context._parserOptions.limit) if truthy, else the server's frozen initialConfig.bodyLimit (next line: bodyLimit: (routeLimit || serverLimit)). Confirms the two sources (route vs server) exposed at runtime."
+          },
+          {
+            "file": "lib/plugin-override.js",
+            "section": null,
+            "excerpt": "module.exports = function override (old, fn, opts) {\n  const shouldSkipOverride = pluginUtils.registerPlugin.call(old, fn)\n\n  const fnName = pluginUtils.getPluginName(fn) || pluginUtils.getFuncPreview(fn)\n  if (shouldSkipOverride) {\n    // after every plugin registration we will enter a new name\n    old[kPluginNameChain].push(fnName)\n    return old\n  }\n\n  const instance = Object.create(old)",
+            "reason": "The core mechanism: `override` is called by Avvio for every `fastify.register()` (installed as `avvio.override = override` in fastify.js). It is the per-plugin context factory: the child plugin context is a new Fastify instance created with `Object.create(old)`, so it prototypically inherits every symbol-keyed value of its parent. When the plugin is wrapped with fastify-plugin (`shouldSkipOverride`), the SAME parent instance is returned and no new context is created."
+          },
+          {
+            "file": "lib/plugin-override.js",
+            "section": null,
+            "excerpt": "  instance[kContentTypeParser] = ContentTypeParser.helpers.buildContentTypeParser(instance[kContentTypeParser])\n  instance[kHooks] = buildHooks(instance[kHooks])\n  instance[kRoutePrefix] = buildRoutePrefix(instance[kRoutePrefix], opts.prefix)\n  instance[kLogLevel] = opts.logLevel || instance[kLogLevel]",
+            "reason": "The concrete list of what the child context copies/overrides from `opts` (the register options). `kLogLevel` uses `opts.logLevel || instance[kLogLevel]` — own option if given, otherwise the inherited parent value. `kBodyLimit` is deliberately absent here today, so a child only sees the parent's value through the prototype chain."
+          },
+          {
+            "file": "lib/plugin-override.js",
+            "section": null,
+            "excerpt": "  for (const hook of instance[kHooks].onRegister) hook.call(old, instance, opts)",
+            "reason": "The raw register `opts` object is handed to onRegister hooks along with the newly created child instance — another place where a plugin-level bodyLimit would be observable."
+          },
+          {
+            "file": "fastify.js",
+            "section": null,
+            "excerpt": "    [kOptions]: options,\n    [kChildren]: [],\n    [kServerBindings]: [],\n    [kBodyLimit]: options.bodyLimit,\n    [kHandlerTimeout]: options.handlerTimeout,\n    [kRoutePrefix]: '',",
+            "reason": "Only the root instance initialises the symbol-keyed per-instance state: `kBodyLimit` from the server options, `kOptions` holding the whole fastify({...}) options object (one shared object, not per-plugin). Child plugin instances inherit these via `Object.create`."
+          },
+          {
+            "file": "lib/context.js",
+            "section": null,
+            "excerpt": "  this._parserOptions = {\n    limit: bodyLimit || server[kBodyLimit]\n  }",
+            "reason": "Read path for routes: every route gets a `Context` (\"Object that holds the context of every request\") and `_parserOptions.limit` falls back to `server[kBodyLimit]`, where `server` is the instance the route was declared on. Because a plugin instance inherits `kBodyLimit` from its parent context, a plugin-level limit stored on the instance would be picked up by routes and nested plugins."
+          },
+          {
+            "file": "lib/context.js",
+            "section": null,
+            "excerpt": "  this.handlerTimeout = handlerTimeout || server[kHandlerTimeout] || 0\n  this.server = server",
+            "reason": "`handlerTimeout` shows the same inheritance idiom a plugin-level bodyLimit would use: route option first, then the declaring instance's symbol (`server[kHandlerTimeout]`), then the default. `this.server = server` keeps the declaring plugin instance reachable from the route context."
+          },
+          {
+            "file": "lib/route.js",
+            "section": null,
+            "excerpt": "      const context = new Context({\n        schema: opts.schema,\n        handler: opts.handler.bind(this),\n        config,\n        errorHandler: opts.errorHandler,\n        childLoggerFactory: opts.childLoggerFactory,\n        bodyLimit: opts.bodyLimit,",
+            "reason": "Route declaration passes only the route-level `bodyLimit` into the Context, so the instance/plugin value is not passed explicitly; `Context` falls back to `server[kBodyLimit]`. This is the seam where a plugin-level limit must be visible through the instance symbol."
+          },
+          {
+            "file": "lib/route.js",
+            "section": null,
+            "excerpt": "        context._parserOptions.limit = opts.bodyLimit || null",
+            "reason": "The later override inside the `this.after(...)` callback: `_parserOptions.limit` becomes `null` when the route has no own bodyLimit. In `rawBody` a `null` limit means \"use the parser's bodyLimit\", so this assignment decides the effective limit."
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "section": null,
+            "excerpt": "function rawBody (request, reply, options, parser, done) {\n  const asString = parser.asString === true\n  const limit = options.limit === null ? parser.bodyLimit : options.limit",
+            "reason": "Final consumer: the body reader receives `reply[kRouteContext]._parserOptions` as `options`; a non-null route limit wins, otherwise the parser's own `bodyLimit` (from the ContentTypeParser built with the server/instance bodyLimit) applies."
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "section": null,
+            "excerpt": "function buildContentTypeParser (c) {\n  const contentTypeParser = new ContentTypeParser()\n  contentTypeParser[kDefaultJsonParse] = c[kDefaultJsonParse]\n  contentTypeParser.customParsers = new Map(c.customParsers.entries())",
+            "reason": "`ContentTypeParser` instances ARE cloned per plugin context (called from plugin-override), but `new ContentTypeParser()` is called with no args, so the child parser has no bodyLimit of its own and every copied parser keeps the parent's limit — the fallback used when the route limit is null."
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "section": null,
+            "excerpt": "  if (!opts.bodyLimit) opts.bodyLimit = this[kBodyLimit]",
+            "reason": "Existing pattern for reading a plugin-level limit from the instance inside a helper (`this` is the Fastify instance where the parser is registered)."
+          },
+          {
+            "file": "lib/request.js",
+            "section": null,
+            "excerpt": "      const context = this[kRouteContext]\n      const routeLimit = context._parserOptions.limit\n      const serverLimit = context.server.initialConfig.bodyLimit",
+            "reason": "`request.routeOptions.bodyLimit` reports the route limit or, when none, `initialConfig.bodyLimit` — the root server option, not a plugin-level value, so this getter would not reflect a plugin-level limit as is."
+          },
+          {
+            "file": "lib/plugin-utils.js",
+            "section": null,
+            "excerpt": "function shouldSkipOverride (fn) {\n  return !!fn[Symbol.for('skip-override')]\n}",
+            "reason": "fastify-plugin sets `skip-override`; `registerPlugin` returns it and `override` then returns the parent instance unchanged — why register options are not encapsulated for fastify-plugin-wrapped plugins."
+          },
+          {
+            "file": "docs/Reference/Plugins.md",
+            "section": null,
+            "excerpt": "The optional `options` parameter for `fastify.register` supports a predefined\nset of options that Fastify itself will use, except when the plugin has been\nwrapped with [fastify-plugin](https://github.com/fastify/fastify-plugin). This\noptions object will also be passed to the plugin upon invocation, regardless of\nwhether or not the plugin has been wrapped. The currently supported list of\nFastify specific options is:\n\n+ [`logLevel`](./Routes.md#custom-log-level)\n+ [`logSerializers`](./Routes.md#custom-log-serializer)\n+ [`prefix`](#route-prefixing-option)\n\nThese options will be ignored when used with fastify-plugin.",
+            "reason": "Documents the current list of \"Fastify specific\" register options interpreted by the framework — the list a plugin-level `bodyLimit` would join, including the fastify-plugin exception."
+          },
+          {
+            "file": "docs/Guides/Plugins-Guide.md",
+            "section": null,
+            "excerpt": "```js\nmodule.exports = function (fastify, options, done) {}\n```\nWhere `fastify` is the encapsulated Fastify instance, `options` is the options\nobject, and `done` is the function you **must** call when your plugin is ready.",
+            "reason": "How code inside a plugin reads its own plugin-level configuration: the register options object is passed as the second argument, with the encapsulated instance first; framework-internal per-plugin state lives in symbol-keyed properties of that instance."
+          },
+          {
+            "file": "types/register.d.ts",
+            "section": null,
+            "excerpt": "export interface RegisterOptions {\n  prefix?: string;\n  logLevel?: LogLevel;\n  logSerializers?: Record<string, (value: any) => string>;\n}\n\nexport type FastifyRegisterOptions<Options> = (RegisterOptions & Options)\n  | ((instance: FastifyInstance) => RegisterOptions & Options)",
+            "reason": "This is where the options accepted by fastify.register() are typed today. RegisterOptions holds the register-only options (prefix, logLevel, logSerializers) and FastifyRegisterOptions<Options> intersects them with the plugin's own Options generic (or wraps that intersection in a function returning it). A plugin-level bodyLimit would have to be added to RegisterOptions here."
+          },
+          {
+            "file": "types/register.d.ts",
+            "section": null,
+            "excerpt": "export interface FastifyRegister<\n  T = void,\n  RawServer extends RawServerBase = RawServerDefault,\n  TypeProviderDefault extends FastifyTypeProvider = FastifyTypeProvider,\n  LoggerDefault extends FastifyBaseLogger = FastifyBaseLogger\n> {\n  <\n    Server extends RawServerBase = RawServer,\n    TypeProvider extends FastifyTypeProvider = TypeProviderDefault,\n    Logger extends FastifyBaseLogger = LoggerDefault\n  >(\n    plugin: FastifyPluginCallback<FastifyPluginOptions, Server, TypeProvider, Logger>\n  ): T;\n  <\n    Options extends FastifyPluginOptions,\n    Server extends RawServerBase = RawServer,\n    TypeProvider extends FastifyTypeProvider = TypeProviderDefault,\n    Logger extends FastifyBaseLogger = LoggerDefault\n  >(\n    plugin: FastifyPluginCallback<Options, Server, TypeProvider, Logger>,\n    opts: FastifyRegisterOptions<Options>\n  ): T;",
+            "reason": "Shows the overload shape of the register() callable: each overload that takes options declares `Options extends FastifyPluginOptions` and passes it to FastifyRegisterOptions<Options>, so the opts parameter is what must carry a plugin-level bodyLimit. The same pattern repeats for FastifyPluginAsync and for the promise-importing overloads later in this file."
+          },
+          {
+            "file": "types/plugin.d.ts",
+            "section": null,
+            "excerpt": "export type FastifyPluginOptions = Record<string, any>",
+            "reason": "FastifyPluginOptions is the base interface for plugin option objects; the register() generic `Options extends FastifyPluginOptions` is constrained by it, and plugins are expected to extend it. FastifyPluginCallback/FastifyPluginAsync in the same file are generic over `Options extends FastifyPluginOptions = Record<never, never>`."
+          },
+          {
+            "file": "types/instance.d.ts",
+            "section": null,
+            "excerpt": "  register: FastifyRegister<FastifyInstance<RawServer, RawRequest, RawReply, Logger,\n    TypeProvider> & SafePromiseLike<undefined>>;",
+            "reason": "This is the FastifyInstance member that exposes register(); it is typed with FastifyRegister from types/register.d.ts, so extending RegisterOptions/FastifyRegister is what changes the public register() typing."
+          },
+          {
+            "file": "types/route.d.ts",
+            "section": null,
+            "excerpt": "  validatorCompiler?: FastifySchemaCompiler<NoInfer<SchemaCompiler>>;\n  serializerCompiler?: FastifySerializerCompiler<NoInfer<SchemaCompiler>>;\n  bodyLimit?: number;\n  handlerTimeout?: number;",
+            "reason": "Route-level bodyLimit today: declared as `bodyLimit?: number` on RouteShorthandOptions (types/route.d.ts). RouteOptions and RouteShorthandOptionsWithHandler extend RouteShorthandOptions, and the shorthand methods (get/post/... via RouteShorthandMethod) use it, so this is the existing route-level declaration that must keep taking precedence over a plugin-level one."
+          },
+          {
+            "file": "fastify.d.ts",
+            "section": null,
+            "excerpt": "    pluginTimeout?: number,\n    bodyLimit?: number,\n    handlerTimeout?: number,\n    maxParamLength?: number,",
+            "reason": "Server-level bodyLimit today: `bodyLimit?: number` inside the exported FastifyServerOptions<RawServer, Logger> type in fastify.d.ts, which is the option object accepted by the fastify() factory."
+          },
+          {
+            "file": "types/instance.d.ts",
+            "section": null,
+            "excerpt": "  initialConfig: Readonly<{\n    connectionTimeout?: number,\n    keepAliveTimeout?: number,\n    forceCloseConnections?: boolean,\n    bodyLimit?: number,",
+            "reason": "The frozen initialConfig exposed on FastifyInstance also declares bodyLimit, showing the other place the server-level option appears in the public types."
+          },
+          {
+            "file": "types/content-type-parser.d.ts",
+            "section": null,
+            "excerpt": "    opts: {\n      bodyLimit?: number;\n    },\n    parser: FastifyContentTypeParser<RawServer, RawRequest, RouteGeneric, SchemaCompiler, TypeProvider>\n  ): void;",
+            "reason": "The third existing bodyLimit declaration is on AddContentTypeParser (addContentTypeParser opts), a per-content-type-parser limit; it is a separate declaration from the server and route ones."
+          },
+          {
+            "file": "types/hooks.d.ts",
+            "section": null,
+            "excerpt": "  (\n    this: FastifyInstance<RawServer, RawRequest, RawReply, Logger, TypeProvider>,\n    instance: FastifyInstance<RawServer, RawRequest, RawReply, Logger, TypeProvider>,\n    opts: RegisterOptions & Options\n  ): Promise<unknown> | void;",
+            "reason": "The onRegister hook handler types its opts parameter as RegisterOptions & Options, importing RegisterOptions from './register'. Any new register-level option (e.g. bodyLimit) added to RegisterOptions therefore also shows up in the onRegister hook typing."
+          },
+          {
+            "file": "fastify.d.ts",
+            "section": null,
+            "excerpt": "    FastifyRegister, FastifyRegisterOptions, RegisterOptions, // './types/register'",
+            "reason": "Confirms RegisterOptions and FastifyRegisterOptions are re-exported from fastify.d.ts (and imported at line 28), so they are part of the public surface."
+          },
+          {
+            "file": "docs/Reference/TypeScript.md",
+            "section": null,
+            "excerpt": "This type is the intersection of the `Options` generic and a non-exported\ninterface `RegisterOptions` that specifies two optional properties: `prefix:\nstring` and `logLevel`: [LogLevel][LogLevel]. This type can also be specified as\na function that returns the previously described intersection.",
+            "reason": "Documents FastifyRegisterOptions as the intersection of the plugin's Options generic with RegisterOptions (documented there as prefix and logLevel; the interface also has logSerializers). This is the doc text that would need updating alongside the type."
+          },
+          {
+            "file": "test/types/register.tst.ts",
+            "section": null,
+            "excerpt": "expect(fastify().register).type.not.toBeCallableWith(testPluginOptsAsync, { prefix: 1 })\nexpect(fastify().register).type.not.toBeCallableWith(testPluginOptsAsync, { logLevel: () => ({}) })\nexpect(fastify().register).type.not.toBeCallableWith(testPluginOptsAsync, { logSerializers: () => ({}) })",
+            "reason": "Shows the existing type tests for register() options (prefix/logLevel/logSerializers) in test/types/register.tst.ts, i.e. the pattern a plugin-level bodyLimit type test would follow."
+          },
+          {
+            "file": "lib/request.js",
+            "section": null,
+            "excerpt": "      const context = this[kRouteContext]\n      const routeLimit = context._parserOptions.limit\n      const serverLimit = context.server.initialConfig.bodyLimit\n      const version = context.server.hasConstraintStrategy('version') ? this.raw.headers['accept-version'] : undefined\n      const options = {\n        method: context.config?.method,\n        url: context.config?.url,\n        bodyLimit: (routeLimit || serverLimit),",
+            "reason": "Runtime precedence today: request.routeOptions.bodyLimit resolves the route limit first and falls back to the server initialConfig limit (`routeLimit || serverLimit`), which is the behavior a plugin-level bodyLimit must slot into while keeping route-level precedence."
+          },
+          {
+            "file": "lib/route.js",
+            "section": null,
+            "excerpt": "        context._parserOptions.limit = opts.bodyLimit || null",
+            "reason": "Shows the route-level value flowing into the route context's parser limit (after the route is added), the value read back as routeLimit in lib/request.js."
+          },
+          {
+            "file": "docs/Reference/Server.md",
+            "section": "Factory > bodyLimit",
+            "excerpt": "<a id=\"factory-body-limit\"></a>\n\n+ Default: `1048576` (1MiB)\n\nDefines the maximum payload, in bytes, the server is allowed to accept.\nThe default body reader sends [`FST_ERR_CTP_BODY_TOO_LARGE`](./Errors.md#fst_err_ctp_body_too_large)\nreply, if the size of the body exceeds this limit.\nIf [`preParsing` hook](./Hooks.md#preparsing) is provided, this limit is applied\nto the size of the stream the hook returns (i.e. the size of \"decoded\" body).",
+            "reason": "This is the documented server-level bodyLimit option (Factory option). It states the default value `1048576` (1MiB) and its behavior. It would need updating to document the new plugin-level bodyLimit and the interaction order (server vs plugin vs route)."
+          },
+          {
+            "file": "docs/Reference/Routes.md",
+            "section": "Routes > Routes options",
+            "excerpt": "* `bodyLimit`: prevents the default JSON body parser from parsing request bodies\n  larger than this number of bytes. Must be an integer. You may also set this\n  option globally when first creating the Fastify instance with\n  `fastify(options)`. Defaults to `1048576` (1 MiB).",
+            "reason": "This is the documented per-route bodyLimit option. It says it may be set globally with `fastify(options)` and defaults to `1048576` (1 MiB), but says nothing about a plugin-level limit. This entry would need updating to describe the new plugin-level bodyLimit and that a route-level bodyLimit still wins over the plugin's."
+          },
+          {
+            "file": "docs/Reference/Plugins.md",
+            "section": "Plugins > Plugin Options",
+            "excerpt": "The optional `options` parameter for `fastify.register` supports a predefined\nset of options that Fastify itself will use, except when the plugin has been\nwrapped with [fastify-plugin](https://github.com/fastify/fastify-plugin). This\noptions object will also be passed to the plugin upon invocation, regardless of\nwhether or not the plugin has been wrapped. The currently supported list of\nFastify specific options is:\n\n+ [`logLevel`](./Routes.md#custom-log-level)\n+ [`logSerializers`](./Routes.md#custom-log-serializer)\n+ [`prefix`](#route-prefixing-option)\n\nThese options will be ignored when used with fastify-plugin.",
+            "reason": "This is the authoritative list of Fastify-specific options accepted by `fastify.register`. Adding a plugin-level `bodyLimit` requires adding it to this list and documenting its scoping/inheritance (and behavior with fastify-plugin) here."
+          },
+          {
+            "file": "docs/Reference/Plugins.md",
+            "section": null,
+            "excerpt": "By default, `register` creates a *new scope*, meaning changes to the Fastify\ninstance (via `decorate`) will not affect the current context ancestors, only\nits descendants. This feature enables plugin *encapsulation* and *inheritance*,\ncreating a *directed acyclic graph* (DAG) and avoiding cross-dependency issues.",
+            "reason": "This states the general encapsulation/inheritance rule for `register` (new scope, inheritance to descendants). It is the rule a plugin-level bodyLimit must follow (nested plugins inherit the containing plugin's limit) and would need to be reflected/extended when documenting bodyLimit inheritance."
+          },
+          {
+            "file": "docs/Reference/Plugins.md",
+            "section": "Plugins > Plugin Options > Route Prefixing option",
+            "excerpt": "<a id=\"route-prefixing-option\"></a>\n\nIf an option with the key `prefix` and a `string` value is passed, Fastify will\nuse it to prefix all the routes inside the register. For more info, check\n[here](./Routes.md#route-prefixing).\n\nBe aware that if routes are wrapped with\n[`fastify-plugin`](https://github.com/fastify/fastify-plugin), this option will\nnot work (see the [workaround](./Routes.md#fastify-plugin)).",
+            "reason": "This section documents plugin-level option scope for the existing `prefix` register option, including that it does not apply to routes wrapped with fastify-plugin. It is the model/precedent a plugin-level bodyLimit option would be documented against, and adjacent text that may need updating."
+          },
+          {
+            "file": "docs/Reference/Request.md",
+            "section": "Request > Request > Properties > .routeOptions",
+            "excerpt": "The route [`option`](./Routes.md#routes-options) object.\n- `bodyLimit` - Either server limit or route limit.",
+            "reason": "This documents what `request.routeOptions.bodyLimit` reflects. It currently says \"Either server limit or route limit\"; adding a plugin-level limit would make this description incomplete, so this page would need updating."
+          },
+          {
+            "file": "docs/Reference/ContentTypeParser.md",
+            "section": "Content-Type Parser > Using addContentTypeParser with fastify.register > Body Parser > Custom Parser Options",
+            "excerpt": "+ `bodyLimit` (number): The maximum payload size, in bytes, that the custom\n  parser will accept. Defaults to the global body limit passed to the [`Fastify\n  factory function`](./Server.md#bodylimit).",
+            "reason": "This documents the custom content-type parser's per-parser bodyLimit defaulting to the global body limit passed to the Fastify factory. A plugin-level bodyLimit could change what \"global\" means inside a plugin, so this text is a candidate for updating."
+          },
+          {
+            "file": "docs/Reference/Errors.md",
+            "section": "Errors > Fastify Error Codes",
+            "excerpt": "| <a id=\"fst_err_ctp_body_too_large\">FST_ERR_CTP_BODY_TOO_LARGE</a> | The request body is larger than the provided limit. | Increase the limit in the Fastify server instance setting: [bodyLimit](./Server.md#bodylimit) | [#1168](https://github.com/fastify/fastify/pull/1168) |",
+            "reason": "The FST_ERR_CTP_BODY_TOO_LARGE entry points users only to the server-instance bodyLimit setting. It could need updating to mention setting bodyLimit at the route or plugin level."
+          },
+          {
+            "file": "docs/Reference/Errors.md",
+            "section": "Errors > Fastify Error Codes",
+            "excerpt": "| <a id=\"fst_err_route_body_limit_option_not_int\">FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT</a> | `bodyLimit` option must be an integer. | Use an integer for the `bodyLimit` option. | [#4554](https://github.com/fastify/fastify/pull/4554) |",
+            "reason": "This error is thrown when the bodyLimit option is not an integer. If a plugin-level bodyLimit is introduced with the same validation, this entry's wording (route vs plugin) may need updating."
+          },
+          {
+            "file": "docs/Reference/TypeScript.md",
+            "section": "API Type System Documentation > Register > fastify.FastifyRegisterOptions",
+            "excerpt": "This type is the intersection of the `Options` generic and a non-exported\ninterface `RegisterOptions` that specifies two optional properties: `prefix:\nstring` and `logLevel`: [LogLevel][LogLevel]. This type can also be specified as\na function that returns the previously described intersection.",
+            "reason": "This documents the TypeScript `FastifyRegisterOptions` type for register, currently listing only `prefix` and `logLevel`. Adding a plugin-level bodyLimit to register would require updating this type documentation to include the new property."
+          }
+        ],
+        "not_found": [
+          "No existing plugin-level bodyLimit handling was found: plugin-override.js creates child instances via Object.create(old) and re-builds kReply, kRequest, kContentTypeParser, kHooks, kRoutePrefix, kLogLevel, kSchemaController and kLogSerializers, but never copies or overrides kBodyLimit, so a plugin currently cannot set its own body limit.",
+          "No existing per-plugin bodyLimit: `kBodyLimit` is only initialised in fastify.js (root) and read in lib/context.js and lib/content-type-parser.js; it is never assigned in lib/plugin-override.js.",
+          "No dedicated per-plugin options/state object distinct from the Fastify instance itself: `kState` is server runtime state (listening/closing/started) and `kOptions` is the single root fastify() options object shared by all contexts.",
+          "No existing declaration of bodyLimit in the register()/plugin options types (types/register.d.ts RegisterOptions has only prefix, logLevel, logSerializers) - a plugin-level bodyLimit does not exist in the public TypeScript definitions yet.",
+          "No documentation page currently describes a bodyLimit (or any body-limit inheritance) at the plugin/register level, nor a rule that nested plugins inherit the body limit of the containing plugin, nor that routes outside a plugin keep the server limit."
+        ]
+      },
+      "output": "# Impact report\n\nAdd a `bodyLimit` option to `fastify.register()`. In lib/plugin-override.js the option is validated with the same validator used for routes and is stored on the plugin's own instance under the existing `kBodyLimit` symbol, next to `kLogLevel`, so a plugin scope shadows the value it inherits through `Object.create` and nested scopes inherit it. In lib/route.js the route's parser limit resolution keeps the current shape (route value wins, otherwise `null` so the content-type parser fallback applies) except that a route without its own `bodyLimit` now uses the declaring scope's `kBodyLimit` when that scope got a limit from `register()` — identified by comparing it with the frozen `initialConfig.bodyLimit`, because the root's `kBodyLimit` is the server default and must keep resolving to `null`. Register options are not applied to `fastify-plugin`-wrapped plugins, as with `prefix`/`logLevel`. Types, type tests, runtime tests and the reference docs are updated.\n\n## Files\n\n- `lib/plugin-override.js` (modify): In `override(old, fn, opts)` validate `opts.bodyLimit` with `validateBodyLimitOption` (imported from `./route`, the validator fastify.js already uses for the server option) and, in the branch that builds the child instance via `Object.create(old)`, store `instance[kBodyLimit] = opts.bodyLimit || instance[kBodyLimit]` next to the existing `instance[kLogLevel] = opts.logLevel || instance[kLogLevel]`. A scope that sets `bodyLimit` shadows the inherited value; a scope that does not inherits the containing one; nothing is assigned when the plugin is wrapped with fastify-plugin because the parent instance is returned unchanged. [16] [17] [18] [28] [1] [9] [10]\n- `lib/route.js` (modify): In the route's `this.after(...)` callback the line `context._parserOptions.limit = opts.bodyLimit || null` must resolve the limit as: route `bodyLimit`, else the declaring scope's `kBodyLimit` (`context.server[kBodyLimit]`) when it differs from the server-wide `context.server.initialConfig.bodyLimit`, else `null` so the existing content-type-parser fallback in `rawBody` is preserved for the server default. Route-level precedence is unchanged, since the route option is still the first term. [8] [22] [23] [44] [7] [20] [21] [15] [43]\n- `test/plugin-body-limit.test.js` (create): New runtime tests for the feature: a route inside a plugin with `bodyLimit` is rejected above that limit; a route-level `bodyLimit` overrides the plugin's; a nested plugin inherits the containing plugin's limit and can override it; routes declared outside the plugin keep the server limit; an invalid register `bodyLimit` throws FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT; a fastify-plugin-wrapped registration ignores the option; `request.routeOptions.bodyLimit` reports the plugin limit inside the plugin.\n- `types/register.d.ts` (modify): Add `bodyLimit?: number` to the `RegisterOptions` interface so every `register()` overload that passes `FastifyRegisterOptions<Options>` accepts it; this also flows into the `onRegister` hook typing, which types its `opts` as `RegisterOptions & Options`. [31] [32] [39]\n- `test/types/register.tst.ts` (modify): Add type assertions following the existing prefix/logLevel/logSerializers pattern: `register(plugin, { bodyLimit: 1 })` is callable and `register(plugin, { bodyLimit: 'foo' })` is not callable. [42]\n- `docs/Reference/Plugins.md` (modify): Add `bodyLimit` to the list of Fastify-specific `register` options and document its scope: it applies to the routes of that register and is inherited by nested plugins, a route-level `bodyLimit` wins, and the option is ignored with fastify-plugin, mirroring the plugin-option and prefix documentation. [29] [47] [48] [49] [18]\n- `docs/Reference/Routes.md` (modify): The route `bodyLimit` entry currently mentions only the global `fastify(options)` value; it must state the precedence route > plugin (register) > server and that a plugin-level limit is inherited from the containing plugin. [46]\n- `docs/Reference/Server.md` (modify): The factory `bodyLimit` section should describe that the value acts as the default only for routes that are not declared inside a plugin-registered scope, and reference the new register-level option for the interaction order. [45]\n- `docs/Reference/Request.md` (modify): `.routeOptions.bodyLimit` is documented as \"Either server limit or route limit\"; the resolved value can now also come from the enclosing plugin, so the description must include it. [50] [15] [43]\n- `docs/Reference/Errors.md` (modify): FST_ERR_CTP_BODY_TOO_LARGE currently points only to the server-instance setting, and FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT is now also thrown by `register()` when its `bodyLimit` is invalid; both entries must mention the plugin-level (and route-level) way to set the limit. [52] [53] [10]\n- `docs/Reference/ContentTypeParser.md` (modify): The custom-parser `bodyLimit` option is documented as defaulting to the body limit passed to the Fastify factory; inside a plugin scope the default now comes from the plugin's `bodyLimit` (the defaulting reads the instance's `kBodyLimit`), so the text must say so. [51] [14] [26]\n- `docs/Reference/TypeScript.md` (modify): `FastifyRegisterOptions` is documented as the intersection of the plugin options with `RegisterOptions` listing prefix and logLevel; the new `bodyLimit` property must be added to that description. [41] [54] [31]\n\n## Risks\n\n- If lib/route.js (or something it requires) transitively requires lib/plugin-override.js, importing `validateBodyLimitOption` into lib/plugin-override.js creates a require cycle; `validateBodyLimitOption` can then be undefined at call time and every `register()` call fails.\n- A registration wrapped with fastify-plugin returns the parent instance and therefore ignores `bodyLimit`, like `prefix` and `logLevel`; routes of such a plugin keep the limit of the enclosing scope, which is not what a user asking for a scoped limit expects.\n- `bodyLimit` given to `register()` equal to the server's default is indistinguishable from the server default in the route resolution, so in that scope a content-type parser registered on an ancestor with a smaller explicit `bodyLimit` is the one that applies instead of the requested value.\n- A custom content-type parser registered outside the plugin with an explicit `bodyLimit`: for routes inside a plugin that sets `bodyLimit`, the plugin value now wins over the parser's own limit (the resolved limit is no longer `null`), so bodies between the two sizes are accepted or rejected differently than before.\n- `request.routeOptions.bodyLimit` now reports the plugin limit instead of the server `initialConfig.bodyLimit` for routes declared inside a plugin, so code that assumed the value is either the route or the server limit sees a new value.\n\n# Plan\n\n1. In `override(old, fn, opts)` import `validateBodyLimitOption` from `./route` and call it with `opts.bodyLimit` at the top of the function, before `pluginUtils.registerPlugin.call(old, fn)`, so an invalid value throws FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT (the same error as for a route option). In the branch that builds the child instance with `Object.create(old)`, add next to `instance[kLogLevel] = opts.logLevel || instance[kLogLevel]` the assignment `instance[kBodyLimit] = opts.bodyLimit || instance[kBodyLimit]`, so the scope shadows the inherited value only when the user passed one and nested scopes keep inheriting it. Leave the shouldSkipOverride branch untouched so fastify-plugin registrations ignore the option, exactly like prefix and logLevel. (`lib/plugin-override.js`)\n2. In lib/route.js, inside the route's `this.after(...)` callback, change `context._parserOptions.limit = opts.bodyLimit || null` so that it is the route's `bodyLimit`, otherwise the declaring scope's `kBodyLimit` (`context.server[kBodyLimit]`) when that value differs from `context.server.initialConfig.bodyLimit` (i.e. the scope got a limit from `register()`), otherwise `null` to keep the existing parser fallback for the server default. Keep the `Context` construction and the way `opts.bodyLimit` is passed into it unchanged so the route-level option keeps winning. (`lib/route.js`)\n3. Create test/plugin-body-limit.test.js covering: a route inside a plugin registered with `bodyLimit` rejects a larger body and accepts a smaller one; a route-level `bodyLimit` inside the plugin still wins over the plugin value; a nested plugin without its own `bodyLimit` inherits the containing plugin's limit and one with its own overrides it; routes declared outside the plugin still use the server limit; `register(plugin, { bodyLimit: 0 })` (or a non-integer) throws FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT; a fastify-plugin-wrapped plugin registration with `bodyLimit` leaves the enclosing limit in place; `request.routeOptions.bodyLimit` reports the plugin limit for routes inside the plugin. (`test/plugin-body-limit.test.js`)\n4. Add `bodyLimit?: number` to the `RegisterOptions` interface in types/register.d.ts (no change needed in types/instance.d.ts or types/hooks.d.ts, which already consume `RegisterOptions`), then extend test/types/register.tst.ts with assertions in the existing style: `expect(fastify().register).toBeCallableWith(plugin, { bodyLimit: 1 })` and `expect(fastify().register).type.not.toBeCallableWith(plugin, { bodyLimit: 'foo' })`. (`types/register.d.ts`, `test/types/register.tst.ts`)\n5. Document the option where the option list and the precedence live: in docs/Reference/Plugins.md add `bodyLimit` to the Fastify-specific register options list together with its scoping rules (applies to the routes declared in that register, inherited by nested plugins unless they set their own, ignored when wrapped with fastify-plugin, passed through to the plugin and its onRegister hooks), and in docs/Reference/Routes.md extend the route `bodyLimit` entry with the precedence route > plugin > server. (`docs/Reference/Plugins.md`, `docs/Reference/Routes.md`)\n6. Update the cross-references: docs/Reference/Server.md (factory `bodyLimit` is only the default outside plugin scopes, see the register option), docs/Reference/Request.md (`.routeOptions.bodyLimit` may also be the plugin limit), docs/Reference/Errors.md (FST_ERR_CTP_BODY_TOO_LARGE and FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT mention the route and plugin level settings), docs/Reference/ContentTypeParser.md (a custom parser's default `bodyLimit` inside a plugin scope is the plugin's limit), docs/Reference/TypeScript.md (`FastifyRegisterOptions` list of properties). (`docs/Reference/Server.md`, `docs/Reference/Request.md`, `docs/Reference/Errors.md`, `docs/Reference/ContentTypeParser.md`, `docs/Reference/TypeScript.md`)\n\n## Open questions\n\n- The findings do not show any runtime test file for plugin or route limits, so the tests are planned in a new test/plugin-body-limit.test.js; someone should confirm the repository's naming/location convention for runtime tests.\n- Is comparing `context.server[kBodyLimit]` with `context.server.initialConfig.bodyLimit` the intended way to tell a register-scoped limit from the server default, or should a dedicated symbol be added in the symbols module (whose path is not covered by the findings) to mark register-scoped limits?\n- Should the ContentTypeParser cloned per plugin context (foundings 25: `new ContentTypeParser()` with no args) also receive the plugin limit so `parser.bodyLimit` agrees with the plugin scope, instead of relying only on the route-context resolution?\n- The findings show no precedence rule between a plugin-level `bodyLimit` and an explicit `bodyLimit` of a content-type parser registered in an ancestor scope; the plan lets the plugin limit win for routes without their own `bodyLimit`.\n- Should an invalid `bodyLimit` on a fastify-plugin-wrapped registration throw even though all other register options are ignored there, or should it be ignored silently as well?\n- Should the register-level validation keep the existing FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT error code, or is a new error code wanted for a plugin-level option?\n- Should `request.routeOptions.bodyLimit` expose the plugin-scoped limit under the same key (the plan lets it, through the resolved route context) or gain a separate field plus documentation of which level it came from?\n\n# Evidence\n\n[1] fastify.js: In processOptions, the server-wide bodyLimit option passed to fastify(...) is validated using the same validator used for routes (validateBodyLimitOption is imported from ./lib/route).\n[2] fastify.js: The server-wide bodyLimit default is applied here: if the user passed nothing (falsy), options.bodyLimit becomes defaultInitOptions.bodyLimit (1048576). This is the value later frozen into initialConfig.\n[3] lib/config-validator.js: The config validator also defaults bodyLimit to 1048576, so both the explicit `|| defaultInitOptions.bodyLimit` in fastify.js and the JSON-schema validator coerce the value; defaultInitOptions exposes bodyLimit: 1048576.\n[4] fastify.js: The server-wide limit is stored on the root fastify instance under the kBodyLimit symbol (fastify.js top of the fastify() factory). Child/plugin instances inherit this via prototype (Object.create(old) in plugin-override.js), which is why kBodyLimit is currently a server-scoped value.\n[5] fastify.js: The server-wide bodyLimit is also passed into the root ContentTypeParser constructor, so the built-in application/json and text/plain parsers carry it as their own parser.bodyLimit (used later as the fallback in rawBody).\n[6] lib/context.js: The per-route Context stores the effective parser limit at construction: the route's own bodyLimit (constructor argument) if set, otherwise the server's kBodyLimit symbol value. This is the field consumed at request-parsing time.\n[7] lib/route.js: In route(), the route's own bodyLimit option (opts.bodyLimit) is passed into the new Context, so it wins over the server default there (bodyLimit || server[kBodyLimit]).\n[8] lib/route.js: Later, in the route's after() callback, the context limit is overwritten: it becomes the route bodyLimit or null. This override means a route without bodyLimit ends up with limit === null, deferring to the content-type parser's own bodyLimit in rawBody.\n[9] lib/route.js: The route's bodyLimit is validated when the route is declared (inside route()), throwing FST_ERR_ROUTE_BODY_LIMIT_OPTION_NOT_INT for non-integers or values <= 0.\n[10] lib/route.js: The body of validateBodyLimitOption: undefined is allowed (early return means 'fall back to server/plugin limit'), otherwise it must be an integer > 0. Note it currently rejects any non-integer and does not consult any enclosing-scope value.\n[11] lib/content-type-parser.js: At request time, the content-type parser passes reply[kRouteContext]._parserOptions (the context field holding { limit }) into rawBody; this is the actual consumption point of the resolved body limit.\n[12] lib/content-type-parser.js: rawBody computes the effective limit: if options.limit is null (route declared no bodyLimit, because route.js set it to null) it falls back to parser.bodyLimit; otherwise it uses options.limit. The resulting `limit` is compared against content-length and accumulated body size, throwing FST_ERR_CTP_BODY_TOO_LARGE when exceeded.\n[13] lib/content-type-parser.js: The Parser constructor stores its own bodyLimit; for the built-in parsers this comes from the ContentTypeParser constructor (server-wide bodyLimit), and for custom parsers from opts.bodyLimit defaulting to the instance's kBodyLimit.\n[14] lib/content-type-parser.js: addContentTypeParser defaults a custom parser's bodyLimit to the current instance's kBodyLimit symbol when the user did not supply one, i.e. the server-wide limit.\n[15] lib/request.js: request.routeOptions.bodyLimit reports the effective limit to users: route limit (context._parserOptions.limit) if truthy, else the server's frozen initialConfig.bodyLimit (next line: bodyLimit: (routeLimit || serverLimit)). Confirms the two sources (route vs server) exposed at runtime.\n[16] lib/plugin-override.js: The core mechanism: `override` is called by Avvio for every `fastify.register()` (installed as `avvio.override = override` in fastify.js). It is the per-plugin context factory: the child plugin context is a new Fastify instance created with `Object.create(old)`, so it prototypically inherits every symbol-keyed value of its parent. When the plugin is wrapped with fastify-plugin (`shouldSkipOverride`), the SAME parent instance is returned and no new context is created.\n[17] lib/plugin-override.js: The concrete list of what the child context copies/overrides from `opts` (the register options). `kLogLevel` uses `opts.logLevel || instance[kLogLevel]` — own option if given, otherwise the inherited parent value. `kBodyLimit` is deliberately absent here today, so a child only sees the parent's value through the prototype chain.\n[18] lib/plugin-override.js: The raw register `opts` object is handed to onRegister hooks along with the newly created child instance — another place where a plugin-level bodyLimit would be observable.\n[19] fastify.js: Only the root instance initialises the symbol-keyed per-instance state: `kBodyLimit` from the server options, `kOptions` holding the whole fastify({...}) options object (one shared object, not per-plugin). Child plugin instances inherit these via `Object.create`.\n[20] lib/context.js: Read path for routes: every route gets a `Context` (\"Object that holds the context of every request\") and `_parserOptions.limit` falls back to `server[kBodyLimit]`, where `server` is the instance the route was declared on. Because a plugin instance inherits `kBodyLimit` from its parent context, a plugin-level limit stored on the instance would be picked up by routes and nested plugins.\n[21] lib/context.js: `handlerTimeout` shows the same inheritance idiom a plugin-level bodyLimit would use: route option first, then the declaring instance's symbol (`server[kHandlerTimeout]`), then the default. `this.server = server` keeps the declaring plugin instance reachable from the route context.\n[22] lib/route.js: Route declaration passes only the route-level `bodyLimit` into the Context, so the instance/plugin value is not passed explicitly; `Context` falls back to `server[kBodyLimit]`. This is the seam where a plugin-level limit must be visible through the instance symbol.\n[23] lib/route.js: The later override inside the `this.after(...)` callback: `_parserOptions.limit` becomes `null` when the route has no own bodyLimit. In `rawBody` a `null` limit means \"use the parser's bodyLimit\", so this assignment decides the effective limit.\n[24] lib/content-type-parser.js: Final consumer: the body reader receives `reply[kRouteContext]._parserOptions` as `options`; a non-null route limit wins, otherwise the parser's own `bodyLimit` (from the ContentTypeParser built with the server/instance bodyLimit) applies.\n[25] lib/content-type-parser.js: `ContentTypeParser` instances ARE cloned per plugin context (called from plugin-override), but `new ContentTypeParser()` is called with no args, so the child parser has no bodyLimit of its own and every copied parser keeps the parent's limit — the fallback used when the route limit is null.\n[26] lib/content-type-parser.js: Existing pattern for reading a plugin-level limit from the instance inside a helper (`this` is the Fastify instance where the parser is registered).\n[27] lib/request.js: `request.routeOptions.bodyLimit` reports the route limit or, when none, `initialConfig.bodyLimit` — the root server option, not a plugin-level value, so this getter would not reflect a plugin-level limit as is.\n[28] lib/plugin-utils.js: fastify-plugin sets `skip-override`; `registerPlugin` returns it and `override` then returns the parent instance unchanged — why register options are not encapsulated for fastify-plugin-wrapped plugins.\n[29] docs/Reference/Plugins.md: Documents the current list of \"Fastify specific\" register options interpreted by the framework — the list a plugin-level `bodyLimit` would join, including the fastify-plugin exception.\n[30] docs/Guides/Plugins-Guide.md: How code inside a plugin reads its own plugin-level configuration: the register options object is passed as the second argument, with the encapsulated instance first; framework-internal per-plugin state lives in symbol-keyed properties of that instance.\n[31] types/register.d.ts: This is where the options accepted by fastify.register() are typed today. RegisterOptions holds the register-only options (prefix, logLevel, logSerializers) and FastifyRegisterOptions<Options> intersects them with the plugin's own Options generic (or wraps that intersection in a function returning it). A plugin-level bodyLimit would have to be added to RegisterOptions here.\n[32] types/register.d.ts: Shows the overload shape of the register() callable: each overload that takes options declares `Options extends FastifyPluginOptions` and passes it to FastifyRegisterOptions<Options>, so the opts parameter is what must carry a plugin-level bodyLimit. The same pattern repeats for FastifyPluginAsync and for the promise-importing overloads later in this file.\n[33] types/plugin.d.ts: FastifyPluginOptions is the base interface for plugin option objects; the register() generic `Options extends FastifyPluginOptions` is constrained by it, and plugins are expected to extend it. FastifyPluginCallback/FastifyPluginAsync in the same file are generic over `Options extends FastifyPluginOptions = Record<never, never>`.\n[34] types/instance.d.ts: This is the FastifyInstance member that exposes register(); it is typed with FastifyRegister from types/register.d.ts, so extending RegisterOptions/FastifyRegister is what changes the public register() typing.\n[35] types/route.d.ts: Route-level bodyLimit today: declared as `bodyLimit?: number` on RouteShorthandOptions (types/route.d.ts). RouteOptions and RouteShorthandOptionsWithHandler extend RouteShorthandOptions, and the shorthand methods (get/post/... via RouteShorthandMethod) use it, so this is the existing route-level declaration that must keep taking precedence over a plugin-level one.\n[36] fastify.d.ts: Server-level bodyLimit today: `bodyLimit?: number` inside the exported FastifyServerOptions<RawServer, Logger> type in fastify.d.ts, which is the option object accepted by the fastify() factory.\n[37] types/instance.d.ts: The frozen initialConfig exposed on FastifyInstance also declares bodyLimit, showing the other place the server-level option appears in the public types.\n[38] types/content-type-parser.d.ts: The third existing bodyLimit declaration is on AddContentTypeParser (addContentTypeParser opts), a per-content-type-parser limit; it is a separate declaration from the server and route ones.\n[39] types/hooks.d.ts: The onRegister hook handler types its opts parameter as RegisterOptions & Options, importing RegisterOptions from './register'. Any new register-level option (e.g. bodyLimit) added to RegisterOptions therefore also shows up in the onRegister hook typing.\n[40] fastify.d.ts: Confirms RegisterOptions and FastifyRegisterOptions are re-exported from fastify.d.ts (and imported at line 28), so they are part of the public surface.\n[41] docs/Reference/TypeScript.md: Documents FastifyRegisterOptions as the intersection of the plugin's Options generic with RegisterOptions (documented there as prefix and logLevel; the interface also has logSerializers). This is the doc text that would need updating alongside the type.\n[42] test/types/register.tst.ts: Shows the existing type tests for register() options (prefix/logLevel/logSerializers) in test/types/register.tst.ts, i.e. the pattern a plugin-level bodyLimit type test would follow.\n[43] lib/request.js: Runtime precedence today: request.routeOptions.bodyLimit resolves the route limit first and falls back to the server initialConfig limit (`routeLimit || serverLimit`), which is the behavior a plugin-level bodyLimit must slot into while keeping route-level precedence.\n[44] lib/route.js: Shows the route-level value flowing into the route context's parser limit (after the route is added), the value read back as routeLimit in lib/request.js.\n[45] docs/Reference/Server.md § Factory > bodyLimit: This is the documented server-level bodyLimit option (Factory option). It states the default value `1048576` (1MiB) and its behavior. It would need updating to document the new plugin-level bodyLimit and the interaction order (server vs plugin vs route).\n[46] docs/Reference/Routes.md § Routes > Routes options: This is the documented per-route bodyLimit option. It says it may be set globally with `fastify(options)` and defaults to `1048576` (1 MiB), but says nothing about a plugin-level limit. This entry would need updating to describe the new plugin-level bodyLimit and that a route-level bodyLimit still wins over the plugin's.\n[47] docs/Reference/Plugins.md § Plugins > Plugin Options: This is the authoritative list of Fastify-specific options accepted by `fastify.register`. Adding a plugin-level `bodyLimit` requires adding it to this list and documenting its scoping/inheritance (and behavior with fastify-plugin) here.\n[48] docs/Reference/Plugins.md: This states the general encapsulation/inheritance rule for `register` (new scope, inheritance to descendants). It is the rule a plugin-level bodyLimit must follow (nested plugins inherit the containing plugin's limit) and would need to be reflected/extended when documenting bodyLimit inheritance.\n[49] docs/Reference/Plugins.md § Plugins > Plugin Options > Route Prefixing option: This section documents plugin-level option scope for the existing `prefix` register option, including that it does not apply to routes wrapped with fastify-plugin. It is the model/precedent a plugin-level bodyLimit option would be documented against, and adjacent text that may need updating.\n[50] docs/Reference/Request.md § Request > Request > Properties > .routeOptions: This documents what `request.routeOptions.bodyLimit` reflects. It currently says \"Either server limit or route limit\"; adding a plugin-level limit would make this description incomplete, so this page would need updating.\n[51] docs/Reference/ContentTypeParser.md § Content-Type Parser > Using addContentTypeParser with fastify.register > Body Parser > Custom Parser Options: This documents the custom content-type parser's per-parser bodyLimit defaulting to the global body limit passed to the Fastify factory. A plugin-level bodyLimit could change what \"global\" means inside a plugin, so this text is a candidate for updating.\n[52] docs/Reference/Errors.md § Errors > Fastify Error Codes: The FST_ERR_CTP_BODY_TOO_LARGE entry points users only to the server-instance bodyLimit setting. It could need updating to mention setting bodyLimit at the route or plugin level.\n[53] docs/Reference/Errors.md § Errors > Fastify Error Codes: This error is thrown when the bodyLimit option is not an integer. If a plugin-level bodyLimit is introduced with the same validation, this entry's wording (route vs plugin) may need updating.\n[54] docs/Reference/TypeScript.md § API Type System Documentation > Register > fastify.FastifyRegisterOptions: This documents the TypeScript `FastifyRegisterOptions` type for register, currently listing only `prefix` and `logLevel`. Adding a plugin-level bodyLimit to register would require updating this type documentation to include the new property.\n\n# Critic\n\nApproved.\n\nNotes:\n- Implementation detail, not a blocker: neither lib/plugin-override.js nor lib/route.js currently imports the kBodyLimit symbol (findings 17/8 only show kLogLevel/kRoutePrefix and opts.bodyLimit usage), so both steps will need to add that import; the steps could name it explicitly.\n- The comparison `context.server[kBodyLimit] !== context.server.initialConfig.bodyLimit` is a workable proxy for 'scope got a limit from register()', and its edge cases (plugin value equal to the server default; ancestor custom parser with its own bodyLimit) are already recorded in risks / open question 2 — the plan is consistent with flagging them rather than hiding them.\n- Optional: the route-level pattern in test/types/register.tst.ts (finding 42) uses `type.not.toBeCallableWith`; the plan's wording of the positive case ('toBeCallableWith') should match whatever matcher the existing file actually uses."
+    }
+  ]
+}
